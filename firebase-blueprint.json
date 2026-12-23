@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "Multiplayer game room holding metadata, seated players, and live game state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "game": { "type": "string", "enum": ["ludo", "ular_tangga", "uno", "gartic", "monopoli"] },
+        "hostId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] },
+        "maxPlayers": { "type": "number" },
+        "bet": { "type": "number" },
+        "pot": { "type": "number" },
+        "playerIds": { "type": "array" },
+        "seats": { "type": "object" },
+        "ludo": { "type": "object" },
+        "winnerId": { "type": "string", "maxLength": 64 },
+        "winnerName": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "game", "hostId", "status", "maxPlayers", "bet", "pot", "playerIds", "seats", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Realtime room chat message with reply reference and emoji reactions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "senderAvatarColor": { "type": "string", "maxLength": 32 },
+        "senderGender": { "type": "string", "enum": ["male", "female"] },
+        "senderIsOwner": { "type": "boolean" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "isBigEmoji": { "type": "boolean" },
+        "replyTo": { "type": "object" },
+        "reactions": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderId", "senderName", "senderAvatarColor", "senderGender", "senderIsOwner", "text", "isBigEmoji", "reactions", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Active multiplayer game rooms synchronized via onSnapshot."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Realtime chat messages scoped to a room."
+    }
+  }
+}

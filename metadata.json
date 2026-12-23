@@ -1,0 +1,6 @@
+{
+  "name": "MABARVERSE",
+  "description": "Satu Room, Semua Game — web game mabar online 3D realtime dengan Ludo, Ular Tangga, UNO, Gartic, dan Monopoli.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

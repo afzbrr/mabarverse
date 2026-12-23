@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isValidRoomCode(id) {
+      return id is string && id.size() == 6 && id.matches('^[A-Z0-9]{6}$');
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidGame(game) {
+      return game in ['ludo', 'ular_tangga', 'uno', 'gartic', 'monopoli'];
+    }
+    function isValidStatus(status) {
+      return status in ['waiting', 'playing', 'finished'];
+    }
+    function isValidBet(bet) {
+      return bet in [0, 100, 500, 1000];
+    }
+    function isValidRoom(data, roomId) {
+      return data.keys().hasAll([
+        'id', 'game', 'hostId', 'status', 'maxPlayers', 'bet', 'pot', 'playerIds', 'seats', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'game', 'hostId', 'status', 'maxPlayers', 'bet', 'pot', 'playerIds', 'seats', 'ludo', 'winnerId', 'winnerName', 'createdAt', 'updatedAt'
+      ])
+      && data.id == roomId
+      && isValidGame(data.game)
+      && isValidId(data.hostId)
+      && isValidStatus(data.status)
+      && data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 8
+      && isValidBet(data.bet)
+      && data.pot is int && data.pot >= 0 && data.pot <= 100000
+      && data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 8
+      && data.playerIds[0] is string && data.playerIds[0].size() >= 4 && data.playerIds[0].size() <= 64
+      && data.seats is map && data.seats.size() >= 1 && data.seats.size() <= 8
+      && (!('winnerId' in data) || data.winnerId == null || isValidId(data.winnerId))
+      && (!('winnerName' in data) || data.winnerName == null || (data.winnerName is string && data.winnerName.size() <= 32))
+      && (!('ludo' in data) || data.ludo == null || data.ludo is map)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+    function isValidMessage(data, messageId) {
+      return data.keys().hasAll([
+        'id', 'senderId', 'senderName', 'senderAvatarColor', 'senderGender', 'senderIsOwner', 'text', 'isBigEmoji', 'reactions', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'senderId', 'senderName', 'senderAvatarColor', 'senderGender', 'senderIsOwner', 'text', 'isBigEmoji', 'replyTo', 'reactions', 'createdAt'
+      ])
+      && data.id == messageId
+      && isValidId(data.senderId)
+      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 24
+      && data.senderAvatarColor is string && data.senderAvatarColor.size() >= 1 && data.senderAvatarColor.size() <= 32
+      && data.senderGender in ['male', 'female']
+      && data.senderIsOwner is bool
+      && data.text is string && data.text.size() >= 1 && data.text.size() <= 400
+      && data.isBigEmoji is bool
+      && (!('replyTo' in data) || data.replyTo == null || (data.replyTo is map && data.replyTo.keys().hasAll(['id', 'senderName', 'text']) && data.replyTo.keys().hasOnly(['id', 'senderName', 'text'])))
+      && data.reactions is map && data.reactions.size() <= 12
+      && data.createdAt is timestamp;
+    }
+
+    // Connection health probe used at boot
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Multiplayer rooms — guests play without forced Google Sign-In,
+    // so every write is strictly validated by schema, size, key allowlists,
+    // immutable identity/timestamps, and server timestamp integrity.
+    match /rooms/{roomId} {
+      allow get: if isValidRoomCode(roomId);
+      allow list: if false;
+      allow create: if isValidRoomCode(roomId)
+        && isValidRoom(incoming(), roomId)
+        && incoming().status == 'waiting'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidRoomCode(roomId)
+        && isValidRoom(incoming(), roomId)
+        && incoming().id == existing().id
+        && incoming().game == existing().game
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Join / leave / kick / host reassign while waiting
+          (existing().status == 'waiting' && incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'seats', 'pot', 'hostId', 'updatedAt']))
+          // Start game or rematch
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ludo', 'pot', 'winnerId', 'winnerName', 'seats', 'playerIds', 'hostId', 'updatedAt'])
+          // Live gameplay update
+          || incoming().diff(existing()).affectedKeys().hasOnly(['ludo', 'status', 'winnerId', 'winnerName', 'updatedAt'])
+        );
+      allow delete: if isValidRoomCode(roomId);
+
+      match /messages/{messageId} {
+        allow get: if isValidRoomCode(roomId) && isValidId(messageId);
+        allow list: if isValidRoomCode(roomId) && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow create: if isValidRoomCode(roomId)
+          && isValidId(messageId)
+          && isValidMessage(incoming(), messageId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow update: if isValidRoomCode(roomId)
+          && isValidId(messageId)
+          && isValidMessage(incoming(), messageId)
+          && incoming().id == existing().id
+          && incoming().senderId == existing().senderId
+          && incoming().text == existing().text
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']);
+        allow delete: if false;
+      }
+    }
+  }
+}
