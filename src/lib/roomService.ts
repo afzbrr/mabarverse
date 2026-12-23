@@ -231,6 +231,125 @@ export async function leaveRoom(roomId: string, playerId: string): Promise<void>
         return;
       }
 
+      if (data.status === 'playing' && data.snakes) {
+        const nextOrder = data.snakes.turnOrder.filter((id) => id !== playerId);
+        if (nextOrder.length === 1) {
+          const winnerId = nextOrder[0];
+          const winnerName = nextSeats[winnerId]?.name ?? 'Pemain';
+          tx.update(roomRef, {
+            playerIds: nextPlayerIds,
+            seats: nextSeats,
+            hostId: nextHostId,
+            status: 'finished',
+            winnerId,
+            winnerName,
+            snakes: { ...data.snakes, turnOrder: nextOrder, turnIndex: 0, winnerId, winnerName },
+            updatedAt: serverTimestamp(),
+          });
+          return;
+        }
+        tx.update(roomRef, {
+          playerIds: nextPlayerIds,
+          seats: nextSeats,
+          hostId: nextHostId,
+          snakes: { ...data.snakes, turnOrder: nextOrder, turnIndex: data.snakes.turnIndex % nextOrder.length },
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
+      if (data.status === 'playing' && data.uno) {
+        const nextOrder = data.uno.turnOrder.filter((id) => id !== playerId);
+        if (nextOrder.length === 1) {
+          const winnerId = nextOrder[0];
+          const winnerName = nextSeats[winnerId]?.name ?? 'Pemain';
+          tx.update(roomRef, {
+            playerIds: nextPlayerIds,
+            seats: nextSeats,
+            hostId: nextHostId,
+            status: 'finished',
+            winnerId,
+            winnerName,
+            uno: { ...data.uno, turnOrder: nextOrder, turnIndex: 0, winnerId, winnerName },
+            updatedAt: serverTimestamp(),
+          });
+          return;
+        }
+        tx.update(roomRef, {
+          playerIds: nextPlayerIds,
+          seats: nextSeats,
+          hostId: nextHostId,
+          uno: { ...data.uno, turnOrder: nextOrder, turnIndex: data.uno.turnIndex % nextOrder.length, drawnCard: null },
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
+      if (data.status === 'playing' && data.gartic) {
+        const nextOrder = data.gartic.turnOrder.filter((id) => id !== playerId);
+        if (nextOrder.length === 1) {
+          const winnerId = nextOrder[0];
+          const winnerName = nextSeats[winnerId]?.name ?? 'Pemain';
+          tx.update(roomRef, {
+            playerIds: nextPlayerIds,
+            seats: nextSeats,
+            hostId: nextHostId,
+            status: 'finished',
+            winnerId,
+            winnerName,
+            gartic: { ...data.gartic, turnOrder: nextOrder, drawerIndex: 0, phase: 'finished', winnerId, winnerName },
+            updatedAt: serverTimestamp(),
+          });
+          return;
+        }
+        tx.update(roomRef, {
+          playerIds: nextPlayerIds,
+          seats: nextSeats,
+          hostId: nextHostId,
+          gartic: { ...data.gartic, turnOrder: nextOrder, drawerIndex: data.gartic.drawerIndex % nextOrder.length },
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
+      if (data.status === 'playing' && data.monopoly) {
+        const nextOrder = data.monopoly.turnOrder.filter((id) => id !== playerId);
+        const nextProps = { ...data.monopoly.properties };
+        Object.keys(nextProps).forEach((k) => {
+          if (nextProps[k].ownerId === playerId) delete nextProps[k];
+        });
+        const alive = nextOrder.filter((id) => !data.monopoly!.bankruptIds.includes(id));
+        if (alive.length === 1) {
+          const winnerId = alive[0];
+          const winnerName = nextSeats[winnerId]?.name ?? 'Pemain';
+          tx.update(roomRef, {
+            playerIds: nextPlayerIds,
+            seats: nextSeats,
+            hostId: nextHostId,
+            status: 'finished',
+            winnerId,
+            winnerName,
+            monopoly: { ...data.monopoly, turnOrder: nextOrder, properties: nextProps, phase: 'finished', winnerId, winnerName },
+            updatedAt: serverTimestamp(),
+          });
+          return;
+        }
+        tx.update(roomRef, {
+          playerIds: nextPlayerIds,
+          seats: nextSeats,
+          hostId: nextHostId,
+          monopoly: {
+            ...data.monopoly,
+            turnOrder: nextOrder,
+            properties: nextProps,
+            turnIndex: data.monopoly.turnIndex % nextOrder.length,
+            phase: 'roll',
+          },
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
       tx.update(roomRef, {
         playerIds: nextPlayerIds,
         seats: nextSeats,

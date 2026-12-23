@@ -2,7 +2,7 @@
   "entities": {
     "Room": {
       "title": "Room",
-      "description": "Multiplayer game room holding metadata, seated players, and live game state.",
+      "description": "Multiplayer game room holding metadata, seated players, and live state for Ludo, Ular Tangga, UNO, Gartic, and Monopoli.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
@@ -15,6 +15,10 @@
         "playerIds": { "type": "array" },
         "seats": { "type": "object" },
         "ludo": { "type": "object" },
+        "snakes": { "type": "object" },
+        "uno": { "type": "object" },
+        "gartic": { "type": "object" },
+        "monopoly": { "type": "object" },
         "winnerId": { "type": "string", "maxLength": 64 },
         "winnerName": { "type": "string", "maxLength": 32 },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -40,6 +44,34 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "senderId", "senderName", "senderAvatarColor", "senderGender", "senderIsOwner", "text", "isBigEmoji", "reactions", "createdAt"]
+    },
+    "UnoHand": {
+      "title": "UnoHand",
+      "description": "Private per-player UNO hand so opponents cannot view each other's cards.",
+      "type": "object",
+      "properties": {
+        "playerId": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "cards": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["playerId", "cards", "updatedAt"]
+    },
+    "GarticStroke": {
+      "title": "GarticStroke",
+      "description": "Realtime drawing stroke segment for Gartic canvas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "roundKey": { "type": "string" },
+        "groupId": { "type": "string" },
+        "color": { "type": "string" },
+        "size": { "type": "number" },
+        "eraser": { "type": "boolean" },
+        "points": { "type": "array" },
+        "seq": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "roundKey", "groupId", "color", "size", "eraser", "points", "seq", "createdAt"]
     }
   },
   "firestore": {
@@ -50,6 +82,14 @@
     "/rooms/{roomId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/Message" },
       "description": "Realtime chat messages scoped to a room."
+    },
+    "/rooms/{roomId}/unoHands/{playerId}": {
+      "schema": { "$ref": "#/entities/UnoHand" },
+      "description": "Private UNO hand document per player."
+    },
+    "/rooms/{roomId}/garticStrokes/{strokeId}": {
+      "schema": { "$ref": "#/entities/GarticStroke" },
+      "description": "Live drawing strokes for Gartic rounds."
     }
   }
 }

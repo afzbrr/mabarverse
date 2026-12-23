@@ -16,7 +16,7 @@ service cloud.firestore {
       return id is string && id.size() == 6 && id.matches('^[A-Z0-9]{6}$');
     }
     function isValidId(id) {
-      return id is string && id.size() >= 4 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 2 && id.size() <= 80 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
     function isValidGame(game) {
       return game in ['ludo', 'ular_tangga', 'uno', 'gartic', 'monopoli'];
@@ -32,7 +32,9 @@ service cloud.firestore {
         'id', 'game', 'hostId', 'status', 'maxPlayers', 'bet', 'pot', 'playerIds', 'seats', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'id', 'game', 'hostId', 'status', 'maxPlayers', 'bet', 'pot', 'playerIds', 'seats', 'ludo', 'winnerId', 'winnerName', 'createdAt', 'updatedAt'
+        'id', 'game', 'hostId', 'status', 'maxPlayers', 'bet', 'pot', 'playerIds', 'seats',
+        'ludo', 'snakes', 'uno', 'gartic', 'monopoly',
+        'winnerId', 'winnerName', 'createdAt', 'updatedAt'
       ])
       && data.id == roomId
       && isValidGame(data.game)
@@ -42,11 +44,15 @@ service cloud.firestore {
       && isValidBet(data.bet)
       && data.pot is int && data.pot >= 0 && data.pot <= 100000
       && data.playerIds is list && data.playerIds.size() >= 1 && data.playerIds.size() <= 8
-      && data.playerIds[0] is string && data.playerIds[0].size() >= 4 && data.playerIds[0].size() <= 64
+      && data.playerIds[0] is string && data.playerIds[0].size() >= 2 && data.playerIds[0].size() <= 80
       && data.seats is map && data.seats.size() >= 1 && data.seats.size() <= 8
       && (!('winnerId' in data) || data.winnerId == null || isValidId(data.winnerId))
       && (!('winnerName' in data) || data.winnerName == null || (data.winnerName is string && data.winnerName.size() <= 32))
       && (!('ludo' in data) || data.ludo == null || data.ludo is map)
+      && (!('snakes' in data) || data.snakes == null || data.snakes is map)
+      && (!('uno' in data) || data.uno == null || data.uno is map)
+      && (!('gartic' in data) || data.gartic == null || data.gartic is map)
+      && (!('monopoly' in data) || data.monopoly == null || data.monopoly is map)
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -69,15 +75,39 @@ service cloud.firestore {
       && data.reactions is map && data.reactions.size() <= 12
       && data.createdAt is timestamp;
     }
+    function isValidUnoHand(data, playerId) {
+      return data.keys().hasAll(['playerId', 'cards', 'updatedAt'])
+        && data.keys().hasOnly(['playerId', 'cards', 'updatedAt'])
+        && data.playerId == playerId
+        && data.cards is list && data.cards.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+    function isValidGarticStroke(data, strokeId) {
+      return data.keys().hasAll(['id', 'roundKey', 'groupId', 'color', 'size', 'eraser', 'points', 'seq', 'createdAt'])
+        && data.keys().hasOnly(['id', 'roundKey', 'groupId', 'color', 'size', 'eraser', 'points', 'seq', 'createdAt'])
+        && data.id == strokeId
+        && data.roundKey is string && data.roundKey.size() >= 1 && data.roundKey.size() <= 48
+        && data.groupId is string && data.groupId.size() >= 1 && data.groupId.size() <= 48
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 24
+        && data.size is number && data.size >= 1 && data.size <= 64
+        && data.eraser is bool
+        && data.points is list && data.points.size() >= 2 && data.points.size() <= 600
+        && data.seq is int && data.seq >= 0
+        && data.createdAt is timestamp;
+    }
+    function isValidGarticSecret(data) {
+      return data.keys().hasAll(['word', 'roundKey', 'updatedAt'])
+        && data.keys().hasOnly(['word', 'roundKey', 'updatedAt'])
+        && data.word is string && data.word.size() >= 1 && data.word.size() <= 48
+        && data.roundKey is string && data.roundKey.size() >= 1 && data.roundKey.size() <= 48
+        && data.updatedAt is timestamp;
+    }
 
     // Connection health probe used at boot
     match /test/connection {
       allow get: if true;
     }
 
-    // Multiplayer rooms — guests play without forced Google Sign-In,
-    // so every write is strictly validated by schema, size, key allowlists,
-    // immutable identity/timestamps, and server timestamp integrity.
     match /rooms/{roomId} {
       allow get: if isValidRoomCode(roomId);
       allow list: if false;
@@ -93,12 +123,9 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Join / leave / kick / host reassign while waiting
           (existing().status == 'waiting' && incoming().diff(existing()).affectedKeys().hasOnly(['playerIds', 'seats', 'pot', 'hostId', 'updatedAt']))
-          // Start game or rematch
-          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ludo', 'pot', 'winnerId', 'winnerName', 'seats', 'playerIds', 'hostId', 'updatedAt'])
-          // Live gameplay update
-          || incoming().diff(existing()).affectedKeys().hasOnly(['ludo', 'status', 'winnerId', 'winnerName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ludo', 'snakes', 'uno', 'gartic', 'monopoly', 'pot', 'winnerId', 'winnerName', 'seats', 'playerIds', 'hostId', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['ludo', 'snakes', 'uno', 'gartic', 'monopoly', 'status', 'winnerId', 'winnerName', 'updatedAt'])
         );
       allow delete: if isValidRoomCode(roomId);
 
@@ -119,6 +146,43 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']);
         allow delete: if false;
+      }
+
+      // Private per-player UNO hands
+      match /unoHands/{playerId} {
+        allow get: if isValidRoomCode(roomId) && isValidId(playerId);
+        allow list: if false;
+        allow create, update: if isValidRoomCode(roomId)
+          && isValidId(playerId)
+          && isValidUnoHand(incoming(), playerId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow delete: if isValidRoomCode(roomId) && isValidId(playerId);
+      }
+
+      // Live drawing strokes for Gartic
+      match /garticStrokes/{strokeId} {
+        allow get: if isValidRoomCode(roomId) && isValidId(strokeId);
+        allow list: if isValidRoomCode(roomId) && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow create: if isValidRoomCode(roomId)
+          && isValidId(strokeId)
+          && isValidGarticStroke(incoming(), strokeId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow delete: if isValidRoomCode(roomId) && isValidId(strokeId);
+        allow update: if false;
+      }
+
+      // Secret word doc for Gartic (only fetched on word validation/reveal)
+      match /garticSecret/{docId} {
+        allow get: if isValidRoomCode(roomId) && docId == 'current';
+        allow list: if false;
+        allow create, update: if isValidRoomCode(roomId)
+          && docId == 'current'
+          && isValidGarticSecret(incoming())
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow delete: if isValidRoomCode(roomId) && docId == 'current';
       }
     }
   }

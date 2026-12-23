@@ -51,6 +51,140 @@ export interface LudoState {
   winnerName: string | null;
 }
 
+/* ---------- 1) ULAR TANGGA ---------- */
+export interface SnakesLastMove {
+  playerId: string;
+  color: LudoColor;
+  from: number;
+  landed: number;
+  to: number;
+  event: 'none' | 'snake' | 'ladder' | 'bounce' | 'win';
+  rolledSix: boolean;
+  note: string;
+  seq: number;
+}
+
+export interface SnakesState {
+  turnOrder: string[];
+  turnIndex: number;
+  diceValue: number | null;
+  diceSeq: number;
+  positions: Record<string, number>; // 1..100
+  lastMove: SnakesLastMove | null;
+  winnerId: string | null;
+  winnerName: string | null;
+}
+
+/* ---------- 2) UNO ---------- */
+export type UnoColor = 'red' | 'yellow' | 'green' | 'blue' | 'wild';
+export type UnoValue =
+  | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
+  | 'skip' | 'reverse' | 'draw2' | 'wild' | 'wild4';
+
+export interface UnoCard {
+  id: string;
+  color: UnoColor;
+  value: UnoValue;
+}
+
+export interface UnoState {
+  turnOrder: string[];
+  turnIndex: number;
+  direction: 1 | -1;
+  topCard: UnoCard;
+  activeColor: Exclude<UnoColor, 'wild'>;
+  drawPile: UnoCard[];
+  discardPile: UnoCard[];
+  handCounts: Record<string, number>;
+  unoCalled: Record<string, boolean>;
+  unoVulnerableId: string | null;
+  mustChooseColor: boolean;
+  drawnCard: UnoCard | null; // only shown as playable option for current turn player
+  lastEvent: string;
+  eventSeq: number;
+  winnerId: string | null;
+  winnerName: string | null;
+}
+
+export interface UnoHandDoc {
+  playerId: string;
+  cards: UnoCard[];
+  updatedAt?: unknown;
+}
+
+/* ---------- 3) GARTIC ---------- */
+export interface GarticStrokeDoc {
+  id: string;
+  roundKey: string;
+  groupId: string;
+  color: string;
+  size: number;
+  eraser: boolean;
+  points: number[]; // flat normalized [x0, y0, x1, y1, ...]
+  seq: number;
+  createdAt?: unknown;
+}
+
+export interface GarticState {
+  turnOrder: string[];
+  round: number; // 1..3
+  maxRounds: number; // 3
+  drawerIndex: number; // index into turnOrder
+  phase: 'choosing' | 'drawing' | 'reveal' | 'finished';
+  roundKey: string;
+  wordOptions: string[];
+  wordLength: number;
+  wordSpaces: number[]; // indices of spaces
+  hintChars: Record<string, string>; // revealed index -> uppercase char
+  revealedWord: string | null;
+  turnEndsAt: number; // epoch ms
+  guessedIds: string[];
+  scores: Record<string, number>;
+  lastNote: string;
+  clearSeq: number;
+  undoGroupIds: string[];
+  winnerId: string | null;
+  winnerName: string | null;
+}
+
+/* ---------- 4) MONOPOLI ---------- */
+export interface MonopolyPropertyState {
+  ownerId: string;
+  houses: number; // 0..4 houses, 5 = hotel
+}
+
+export interface MonopolyCardView {
+  kind: 'kesempatan' | 'dana_umum';
+  title: string;
+  description: string;
+  effect: 'gain' | 'pay' | 'move' | 'jail' | 'jail_free';
+  amount?: number;
+  targetTile?: number;
+}
+
+export interface MonopolyState {
+  turnOrder: string[];
+  turnIndex: number;
+  phase: 'roll' | 'buy_offer' | 'card_reveal' | 'jail_choice' | 'end_turn' | 'finished';
+  dice1: number;
+  dice2: number;
+  diceSeq: number;
+  consecutiveDoubles: number;
+  rolledDouble: boolean;
+  positions: Record<string, number>; // 0..39
+  cash: Record<string, number>;
+  jailTurns: Record<string, number>; // 0 = free, 1..3 = in jail
+  jailFreeCards: Record<string, number>;
+  bankruptIds: string[];
+  properties: Record<string, MonopolyPropertyState>; // tileIndex string -> state
+  activeOfferTile: number | null;
+  activeCard: MonopolyCardView | null;
+  lastNote: string;
+  noteSeq: number;
+  winnerId: string | null;
+  winnerName: string | null;
+}
+
 export interface RoomDoc {
   id: string;
   game: GameId;
@@ -62,6 +196,10 @@ export interface RoomDoc {
   playerIds: string[];
   seats: Record<string, RoomSeat>;
   ludo: LudoState | null;
+  snakes?: SnakesState | null;
+  uno?: UnoState | null;
+  gartic?: GarticState | null;
+  monopoly?: MonopolyState | null;
   winnerId: string | null;
   winnerName: string | null;
   createdAt?: unknown;
@@ -134,8 +272,8 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     image: '/src/assets/images/card_ular_tangga_1798064241256.jpg',
     accentFrom: '#10b981',
     accentTo: '#06b6d4',
-    available: false,
-    stageLabel: 'Tahap 2',
+    available: true,
+    stageLabel: 'Siap Main',
   },
   {
     id: 'uno',
@@ -146,8 +284,8 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     image: '/src/assets/images/card_uno_1798064240067.jpg',
     accentFrom: '#f43f5e',
     accentTo: '#f59e0b',
-    available: false,
-    stageLabel: 'Tahap 3',
+    available: true,
+    stageLabel: 'Siap Main',
   },
   {
     id: 'gartic',
@@ -158,8 +296,8 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     image: '/src/assets/images/card_gartic_1798064241043.jpg',
     accentFrom: '#38bdf8',
     accentTo: '#818cf8',
-    available: false,
-    stageLabel: 'Tahap 4',
+    available: true,
+    stageLabel: 'Siap Main',
   },
   {
     id: 'monopoli',
@@ -170,7 +308,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     image: '/src/assets/images/card_monopoli_1798064241342.jpg',
     accentFrom: '#f59e0b',
     accentTo: '#ec4899',
-    available: false,
-    stageLabel: 'Tahap 5',
+    available: true,
+    stageLabel: 'Siap Main',
   },
 ];

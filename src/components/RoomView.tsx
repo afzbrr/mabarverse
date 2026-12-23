@@ -32,6 +32,22 @@ import { LudoBoard } from './LudoBoard';
 import { RoomChatDrawer } from './RoomChatDrawer';
 import { VictoryModal } from './VictoryModal';
 import { AppleEmoji } from './AppleEmoji';
+import { startSnakesMatch, rematchSnakes } from '../lib/snakesService';
+import { startUnoMatch } from '../lib/unoService';
+import { startGarticMatch } from '../lib/garticService';
+import { startMonopolyMatch } from '../lib/monopolyService';
+import { SnakesRoomContent } from './SnakesRoomContent';
+import { UnoRoomContent } from './UnoRoomContent';
+import { GarticRoomContent } from './GarticRoomContent';
+import { MonopolyRoomContent } from './MonopolyRoomContent';
+
+const GAME_NAMES: Record<RoomDoc['game'], string> = {
+  ludo: 'Ludo',
+  ular_tangga: 'Ular Tangga',
+  uno: 'UNO',
+  gartic: 'Gartic',
+  monopoli: 'Monopoli',
+};
 
 interface RoomViewProps {
   roomId: string;
@@ -131,7 +147,14 @@ export const RoomView: React.FC<RoomViewProps> = ({
 
     // Award winner payout once
     if (room.status === 'finished' && room.winnerId) {
-      const winTag = `${room.id}-${room.ludo?.lastMove?.seq ?? 'end'}`;
+      const seqTag =
+        room.ludo?.lastMove?.seq ??
+        room.snakes?.lastMove?.seq ??
+        room.uno?.eventSeq ??
+        room.gartic?.round ??
+        room.monopoly?.noteSeq ??
+        'end';
+      const winTag = `${room.id}-${room.game}-${seqTag}`;
       if (awardedMatchRef.current !== winTag) {
         awardedMatchRef.current = winTag;
         soundEngine.playWin();
@@ -194,7 +217,8 @@ export const RoomView: React.FC<RoomViewProps> = ({
 
   const handleShareCode = async () => {
     soundEngine.playClick();
-    const shareText = `Yuk mabar Ludo di MABARVERSE! Masuk room pakai kode: ${roomId}`;
+    const gName = room ? GAME_NAMES[room.game] : 'MABARVERSE';
+    const shareText = `Yuk mabar ${gName} di MABARVERSE! Masuk room pakai kode: ${roomId}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'MABARVERSE Room', text: shareText });
@@ -213,9 +237,16 @@ export const RoomView: React.FC<RoomViewProps> = ({
   };
 
   const handleStart = async () => {
+    if (!room) return;
     soundEngine.unlock();
     soundEngine.playClick();
-    const res = await startLudoMatch(roomId, profile.id);
+    let res: { ok: boolean; error?: string } = { ok: false };
+    if (room.game === 'ludo') res = await startLudoMatch(roomId, profile.id);
+    else if (room.game === 'ular_tangga') res = await startSnakesMatch(roomId, profile.id);
+    else if (room.game === 'uno') res = await startUnoMatch(roomId, profile.id);
+    else if (room.game === 'gartic') res = await startGarticMatch(roomId, profile.id);
+    else if (room.game === 'monopoli') res = await startMonopolyMatch(roomId, profile.id);
+
     if (!res.ok && res.error) {
       soundEngine.playError();
       setStatusNote(res.error);
@@ -240,14 +271,19 @@ export const RoomView: React.FC<RoomViewProps> = ({
   };
 
   const handleRematch = async () => {
+    if (!room) return;
     soundEngine.unlock();
     soundEngine.playClick();
-    if (!profile.isOwner && room && room.bet > 0 && profile.coins < room.bet) {
+    if (!profile.isOwner && room.bet > 0 && profile.coins < room.bet) {
       soundEngine.playError();
       setStatusNote('Coin kamu tidak cukup untuk main lagi dengan taruhan ini.');
       return;
     }
-    await rematchLudo(roomId);
+    if (room.game === 'ludo') await rematchLudo(roomId);
+    else if (room.game === 'ular_tangga') await rematchSnakes(roomId);
+    else if (room.game === 'uno') await startUnoMatch(roomId, room.hostId);
+    else if (room.game === 'gartic') await startGarticMatch(roomId, room.hostId);
+    else if (room.game === 'monopoli') await startMonopolyMatch(roomId, room.hostId);
   };
 
   if (loading) {
@@ -353,7 +389,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
         <div className="mx-auto mt-5 w-full max-w-md space-y-4">
           <div className="glass-3d animate-pop-in rounded-3xl p-5 text-center">
             <p className="text-xs font-bold tracking-wider text-purple-200/80 uppercase">
-              Kode Room Ludo
+              Kode Room {GAME_NAMES[room.game]}
             </p>
             <p className="mt-1 font-display text-4xl font-bold tracking-[0.22em] text-white drop-shadow-[0_0_16px_rgba(236,72,153,0.65)]">
               {room.id}
@@ -467,7 +503,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
               className="btn-3d btn-3d-green flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-lg font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Play className="h-5 w-5 fill-white" />
-              {room.playerIds.length < 2 ? 'Menunggu Pemain ke-2...' : 'Mulai Ludo!'}
+              {room.playerIds.length < 2 ? 'Menunggu Pemain ke-2...' : `Mulai ${GAME_NAMES[room.game]}!`}
             </button>
           ) : (
             <div className="glass-3d rounded-2xl py-3.5 text-center font-display text-sm font-bold text-purple-100">
@@ -478,7 +514,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
       )}
 
       {/* ---------------- ACTIVE LUDO BOARD ---------------- */}
-      {(room.status === 'playing' || room.status === 'finished') && ludo && (
+      {(room.status === 'playing' || room.status === 'finished') && room.game === 'ludo' && ludo && (
         <div className="mt-3 flex flex-1 flex-col gap-3">
           {/* Player Turn Cards */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -581,6 +617,26 @@ export const RoomView: React.FC<RoomViewProps> = ({
             />
           </div>
         </div>
+      )}
+
+      {/* ---------------- ULAR TANGGA ---------------- */}
+      {(room.status === 'playing' || room.status === 'finished') && room.game === 'ular_tangga' && room.snakes && (
+        <SnakesRoomContent room={room} profile={profile} />
+      )}
+
+      {/* ---------------- UNO ---------------- */}
+      {(room.status === 'playing' || room.status === 'finished') && room.game === 'uno' && room.uno && (
+        <UnoRoomContent room={room} profile={profile} />
+      )}
+
+      {/* ---------------- GARTIC ---------------- */}
+      {(room.status === 'playing' || room.status === 'finished') && room.game === 'gartic' && room.gartic && (
+        <GarticRoomContent room={room} profile={profile} />
+      )}
+
+      {/* ---------------- MONOPOLI ---------------- */}
+      {(room.status === 'playing' || room.status === 'finished') && room.game === 'monopoli' && room.monopoly && (
+        <MonopolyRoomContent room={room} profile={profile} />
       )}
 
       {/* Room Chat Drawer */}
