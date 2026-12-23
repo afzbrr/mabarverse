@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
+  Copy,
   Crown,
   Gift,
   Pencil,
@@ -26,7 +28,9 @@ import { AppleEmoji } from './AppleEmoji';
 interface ProfilePageProps {
   profile: PlayerProfile;
   transfers: TransferDoc[];
+  petAttentionCount: number;
   onGoHome: () => void;
+  onGoPet: () => void;
   onEditProfile: () => void;
   onOpenTransfer: () => void;
   onOpenOwnerPanel: () => void;
@@ -37,7 +41,9 @@ interface ProfilePageProps {
 export const ProfilePage: React.FC<ProfilePageProps> = ({
   profile,
   transfers,
+  petAttentionCount,
   onGoHome,
+  onGoPet,
   onEditProfile,
   onOpenTransfer,
   onOpenOwnerPanel,
@@ -45,12 +51,22 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onToggleMusic,
 }) => {
   const [remainingMs, setRemainingMs] = useState(() => getClaimRemainingMs(profile));
+  const [copiedUser, setCopiedUser] = useState(false);
 
   useEffect(() => {
     setRemainingMs(getClaimRemainingMs(profile));
     const timer = window.setInterval(() => setRemainingMs(getClaimRemainingMs(profile)), 1000);
     return () => window.clearInterval(timer);
   }, [profile]);
+
+  const handleCopyUsername = () => {
+    if (!profile.username) return;
+    soundEngine.unlock();
+    soundEngine.playClick();
+    navigator.clipboard?.writeText(`@${profile.username}`).catch(() => {});
+    setCopiedUser(true);
+    window.setTimeout(() => setCopiedUser(false), 1800);
+  };
 
   const gamesPlayed = profile.gamesPlayed ?? 0;
   const gamesWon = profile.gamesWon ?? 0;
@@ -119,7 +135,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         </div>
 
-        {/* Name, Owner Badge, Gender */}
+        {/* Name, Owner Badge, Username, Gender */}
         <div className="relative mt-4 flex flex-col items-center gap-1.5">
           <div className="flex flex-wrap items-center justify-center gap-2">
             <h1 className="font-display text-3xl font-bold tracking-tight text-white">
@@ -127,6 +143,21 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </h1>
             {profile.isOwner && <OwnerBadge />}
           </div>
+          {profile.username && (
+            <button
+              type="button"
+              onClick={handleCopyUsername}
+              title="Salin username"
+              className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/35 bg-cyan-500/10 px-3 py-0.5 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/20"
+            >
+              <span>@{profile.username}</span>
+              {copiedUser ? (
+                <Check className="h-3 w-3 text-emerald-300" />
+              ) : (
+                <Copy className="h-3 w-3 opacity-80" />
+              )}
+            </button>
+          )}
           <p className="inline-flex items-center gap-1.5 rounded-full border border-purple-300/25 bg-white/5 px-3 py-0.5 text-xs font-semibold text-purple-200">
             <AppleEmoji emoji={profile.gender === 'female' ? '👧' : '👦'} size={14} />
             {profile.gender === 'female' ? 'Perempuan' : 'Laki-laki'}
@@ -321,7 +352,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
       <BottomDock
         active="profile"
+        petNeedsAttention={petAttentionCount > 0}
+        petAttentionCount={petAttentionCount}
         onGoHome={onGoHome}
+        onGoPet={onGoPet}
         onGoProfile={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       />
     </div>

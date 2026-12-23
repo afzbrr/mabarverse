@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Gift, Music, VolumeX } from 'lucide-react';
+import { Gift, Music, Send, VolumeX } from 'lucide-react';
 import { GAME_CATALOG, GameCatalogItem, PlayerProfile } from '../types/game';
 import { CLAIM_AMOUNT, formatRemainingTime, getClaimRemainingMs } from '../lib/storage';
 import { soundEngine } from '../lib/sound';
@@ -13,16 +13,22 @@ import { BottomDock } from './BottomDock';
 
 interface LobbyScreenProps {
   profile: PlayerProfile;
+  petAttentionCount: number;
   onSelectGame: (game: GameCatalogItem) => void;
+  onOpenPet: () => void;
   onOpenProfile: () => void;
+  onOpenTransfer: () => void;
   onClaimCoins: () => void;
   onToggleMusic: () => void;
 }
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   profile,
+  petAttentionCount,
   onSelectGame,
+  onOpenPet,
   onOpenProfile,
+  onOpenTransfer,
   onClaimCoins,
   onToggleMusic,
 }) => {
@@ -56,13 +62,23 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </button>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Coin Balance */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-yellow-300/35 bg-[#0f0626]/80 px-2.5 py-1.5 sm:px-3">
+          {/* Coin Balance (tappable to Transfer Coin) */}
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.unlock();
+              soundEngine.playClick();
+              onOpenTransfer();
+            }}
+            aria-label="Transfer Coin"
+            title="Transfer Coin"
+            className="flex items-center gap-1.5 rounded-xl border border-yellow-300/35 bg-[#0f0626]/80 px-2.5 py-1.5 transition hover:border-emerald-400/70 hover:bg-emerald-500/15 sm:px-3"
+          >
             <SpinningCoin size={18} />
             <span className="font-display text-xs font-bold text-yellow-200 tabular-nums sm:text-sm">
               {profile.isOwner ? '∞' : profile.coins.toLocaleString('id-ID')}
             </span>
-          </div>
+          </button>
 
           {/* Music Toggle */}
           <button
@@ -146,27 +162,42 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         </div>
 
-        {/* Free Coin Claim Banner (when coin < 100 for non-owner) */}
-        {showClaimButton && (
+        {/* Quick Actions: Transfer Coin for ALL players + Claim Coin when low */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={remainingMs > 0}
             onClick={() => {
               soundEngine.unlock();
-              onClaimCoins();
+              soundEngine.playClick();
+              onOpenTransfer();
             }}
-            className={`btn-3d flex min-h-[44px] items-center gap-2 rounded-2xl px-4 py-2 font-display text-sm font-bold ${
-              remainingMs > 0
-                ? 'btn-3d-dark opacity-70 cursor-not-allowed text-purple-200'
-                : 'btn-3d-gold'
-            }`}
+            className="btn-3d btn-3d-green flex min-h-[40px] items-center gap-1.5 rounded-2xl px-3.5 py-2 font-display text-xs font-bold text-white sm:text-sm"
           >
-            <Gift className="h-4 w-4" />
-            {remainingMs > 0
-              ? `Klaim lagi ${formatRemainingTime(remainingMs)}`
-              : `Klaim Coin Gratis +${CLAIM_AMOUNT}`}
+            <Send className="h-3.5 w-3.5" />
+            Transfer Coin
           </button>
-        )}
+
+          {showClaimButton && (
+            <button
+              type="button"
+              disabled={remainingMs > 0}
+              onClick={() => {
+                soundEngine.unlock();
+                onClaimCoins();
+              }}
+              className={`btn-3d flex min-h-[40px] items-center gap-2 rounded-2xl px-4 py-2 font-display text-xs font-bold sm:text-sm ${
+                remainingMs > 0
+                  ? 'btn-3d-dark opacity-70 cursor-not-allowed text-purple-200'
+                  : 'btn-3d-gold'
+              }`}
+            >
+              <Gift className="h-4 w-4" />
+              {remainingMs > 0
+                ? `Klaim lagi ${formatRemainingTime(remainingMs)}`
+                : `Klaim +${CLAIM_AMOUNT}`}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 3D Game Cards 2-Column Grid */}
@@ -190,7 +221,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
       <BottomDock
         active="home"
+        petNeedsAttention={petAttentionCount > 0}
+        petAttentionCount={petAttentionCount}
         onGoHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onGoPet={onOpenPet}
         onGoProfile={onOpenProfile}
       />
     </div>

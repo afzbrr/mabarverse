@@ -35,12 +35,13 @@ service cloud.firestore {
         'lastActive', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'id', 'name', 'gender', 'avatarId', 'avatarColor', 'coins',
+        'id', 'name', 'username', 'gender', 'avatarId', 'avatarColor', 'coins',
         'highestCoins', 'gamesPlayed', 'gamesWon', 'isOwner', 'online',
         'lastActive', 'createdAt', 'updatedAt'
       ])
       && data.id == playerId
       && data.name is string && data.name.size() >= 1 && data.name.size() <= 24
+      && (!('username' in data) || data.username == null || (data.username is string && data.username.size() >= 3 && data.username.size() <= 20 && data.username.matches('^[a-z0-9_]+$')))
       && data.gender in ['male', 'female']
       && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 24
       && data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 32
@@ -82,6 +83,62 @@ service cloud.firestore {
       && data.amount is int && data.amount >= 10 && data.amount <= 1000000
       && data.createdAtMs is int && data.createdAtMs >= 0
       && data.createdAt is timestamp;
+    }
+
+    function isValidPet(data, petId) {
+      return data.keys().hasAll([
+        'id', 'inviteCode', 'name', 'breed', 'careMode', 'parentIds', 'parents',
+        'hunger', 'happiness', 'cleanliness', 'energy', 'affection', 'xp', 'level',
+        'isSleeping', 'lastBathAt', 'lastPetAt', 'lastStatsAt',
+        'foodInventory', 'ownedAccessories', 'ownedDecor', 'activeDecor',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'inviteCode', 'name', 'breed', 'careMode', 'parentIds', 'parents',
+        'hunger', 'happiness', 'cleanliness', 'energy', 'affection', 'xp', 'level',
+        'isSleeping', 'lastBathAt', 'lastPetAt', 'lastAction', 'lastStatsAt',
+        'foodInventory', 'ownedAccessories', 'equippedAccessory', 'ownedDecor', 'activeDecor',
+        'releaseVotes', 'createdAt', 'updatedAt'
+      ])
+      && data.id == petId
+      && isValidRoomCode(data.inviteCode)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 15
+      && data.breed in ['oren', 'putih', 'hitam', 'abu', 'belang', 'coklat']
+      && data.careMode in ['solo', 'friend', 'partner']
+      && data.parentIds is list && data.parentIds.size() >= 1 && data.parentIds.size() <= 2
+      && data.parents is map && data.parents.size() >= 1 && data.parents.size() <= 2
+      && data.hunger is number && data.hunger >= 0 && data.hunger <= 100
+      && data.happiness is number && data.happiness >= 0 && data.happiness <= 100
+      && data.cleanliness is number && data.cleanliness >= 0 && data.cleanliness <= 100
+      && data.energy is number && data.energy >= 0 && data.energy <= 100
+      && data.affection is number && data.affection >= 0 && data.affection <= 100000
+      && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+      && data.level is int && data.level >= 1 && data.level <= 999
+      && data.isSleeping is bool
+      && data.lastBathAt is int && data.lastBathAt >= 0
+      && data.lastPetAt is int && data.lastPetAt >= 0
+      && data.lastStatsAt is int && data.lastStatsAt >= 0
+      && (!('lastAction' in data) || data.lastAction == null || data.lastAction is map)
+      && data.foodInventory is map && data.foodInventory.size() <= 20
+      && data.ownedAccessories is list && data.ownedAccessories.size() <= 30
+      && (!('equippedAccessory' in data) || data.equippedAccessory == null || (data.equippedAccessory is string && data.equippedAccessory.size() <= 32))
+      && data.ownedDecor is list && data.ownedDecor.size() <= 30
+      && data.activeDecor is list && data.activeDecor.size() <= 20
+      && (!('releaseVotes' in data) || data.releaseVotes == null || (data.releaseVotes is list && data.releaseVotes.size() <= 2))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPetLog(data, logId) {
+      return data.keys().hasAll(['id', 'actorId', 'actorName', 'action', 'message', 'createdAtMs', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorId', 'actorName', 'action', 'message', 'createdAtMs', 'createdAt'])
+        && data.id == logId
+        && isValidId(data.actorId)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 24
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 32
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 120
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
     }
 
     function isValidRoom(data, roomId) {
@@ -184,7 +241,7 @@ service cloud.firestore {
         && incoming().isOwner == existing().isOwner
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'name', 'gender', 'avatarId', 'avatarColor', 'coins',
+          'name', 'username', 'gender', 'avatarId', 'avatarColor', 'coins',
           'highestCoins', 'gamesPlayed', 'gamesWon', 'online', 'lastActive', 'updatedAt'
         ]);
       allow delete: if false;
@@ -197,6 +254,38 @@ service cloud.firestore {
         && isValidTransfer(incoming(), transferId)
         && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // Virtual cat pets (solo or 2-parent shared care)
+    match /pets/{petId} {
+      allow get, list: if true;
+      allow create: if isValidId(petId)
+        && isValidPet(incoming(), petId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(petId)
+        && isValidPet(incoming(), petId)
+        && incoming().id == existing().id
+        && incoming().inviteCode == existing().inviteCode
+        && incoming().breed == existing().breed
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(petId)
+        && (
+          existing().parentIds.size() <= 1
+          || (('releaseVotes' in existing()) && existing().releaseVotes is list && existing().releaseVotes.size() >= existing().parentIds.size())
+        );
+
+      match /logs/{logId} {
+        allow get: if isValidId(petId) && isValidId(logId);
+        allow list: if isValidId(petId) && exists(/databases/$(database)/documents/pets/$(petId));
+        allow create: if isValidId(petId)
+          && isValidId(logId)
+          && isValidPetLog(incoming(), logId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/pets/$(petId));
+        allow update, delete: if false;
+      }
     }
 
     match /rooms/{roomId} {

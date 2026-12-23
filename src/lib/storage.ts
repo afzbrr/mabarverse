@@ -64,6 +64,7 @@ export function loadProfile(): PlayerProfile | null {
     return {
       id: parsed.id,
       name: String(parsed.name).slice(0, 20),
+      username: typeof parsed.username === 'string' && parsed.username.trim() ? parsed.username.trim().toLowerCase() : undefined,
       gender: parsed.gender === 'female' ? 'female' : 'male',
       avatarId: typeof parsed.avatarId === 'string' && parsed.avatarId.trim() ? parsed.avatarId : undefined,
       avatarColor: typeof parsed.avatarColor === 'string' ? parsed.avatarColor : '#8b5cf6',
@@ -104,6 +105,7 @@ export function saveProfile(profile: PlayerProfile): void {
 
 export function createInitialProfile(params: {
   name: string;
+  username?: string;
   gender: Gender;
   avatarId: string;
   avatarColor: string;
@@ -112,9 +114,14 @@ export function createInitialProfile(params: {
   if (params.isOwner) {
     setOwnerLockedOnDevice(true);
   }
+  const cleanUser = (params.username || params.name)
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '')
+    .slice(0, 16);
   const profile: PlayerProfile = {
     id: generatePlayerId(),
     name: params.name.trim().slice(0, 20),
+    username: cleanUser.length >= 3 ? cleanUser : undefined,
     gender: params.gender,
     avatarId: params.avatarId,
     avatarColor: params.avatarColor,

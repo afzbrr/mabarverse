@@ -38,9 +38,13 @@ export const OwnerPanelModal: React.FC<OwnerPanelModalProps> = ({ onClose }) => 
   }, []);
 
   const filteredList = useMemo(() => {
-    const clean = search.trim().toLowerCase();
+    const clean = search.trim().toLowerCase().replace(/^@+/, '');
     const base = clean
-      ? players.filter((p) => p.name.toLowerCase().includes(clean))
+      ? players.filter(
+          (p) =>
+            p.name.toLowerCase().includes(clean) ||
+            (p.username ?? '').toLowerCase().includes(clean)
+        )
       : players;
 
     if (tab === 'online') {
@@ -167,7 +171,7 @@ export const OwnerPanelModal: React.FC<OwnerPanelModalProps> = ({ onClose }) => 
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama pemain..."
+            placeholder="Cari @username atau nama..."
             className="w-full rounded-2xl border border-amber-300/30 bg-[#0d061d]/85 py-2.5 pl-10 pr-4 text-sm font-semibold text-white placeholder-amber-100/40 outline-none focus:border-amber-300"
           />
         </div>
@@ -223,7 +227,12 @@ export const OwnerPanelModal: React.FC<OwnerPanelModalProps> = ({ onClose }) => 
                           <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
                         )}
                       </div>
-                      <p className="text-[11px] font-medium text-amber-100/65">
+                      <p className="truncate text-[11px] font-medium text-amber-100/65">
+                        {p.username && (
+                          <span className="mr-1.5 font-semibold text-cyan-300/90">
+                            @{p.username} ·
+                          </span>
+                        )}
                         {online ? 'Online sekarang' : `Aktif ${formatRelativeTime(p.lastActive)}`}
                       </p>
                     </div>

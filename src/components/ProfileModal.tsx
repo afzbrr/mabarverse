@@ -3,6 +3,7 @@ import { Save, X } from 'lucide-react';
 import { Gender, PlayerProfile } from '../types/game';
 import { getDefaultAvatarId } from '../lib/avatarCatalog';
 import { isReservedOwnerName } from '../lib/ownerAuth';
+import { isUsernameTaken, sanitizeUsername } from '../lib/playerService';
 import { soundEngine } from '../lib/sound';
 import { PlayerAvatar } from './PlayerAvatar';
 import { OwnerBadge } from './OwnerBadge';
@@ -13,6 +14,7 @@ interface ProfileModalProps {
   onClose: () => void;
   onSave: (updates: {
     name: string;
+    username?: string;
     gender: Gender;
     avatarId: string;
     avatarColor: string;
@@ -25,12 +27,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onSave,
 }) => {
   const [name, setName] = useState(profile.name);
+  const [username, setUsername] = useState(profile.username ?? '');
   const [gender, setGender] = useState<Gender>(profile.gender);
   const [avatarId, setAvatarId] = useState<string>(
     profile.avatarId || getDefaultAvatarId(profile.gender)
   );
   const [avatarColor, setAvatarColor] = useState(profile.avatarColor);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const handleGenderChange = (g: Gender) => {
     soundEngine.playClick();
@@ -40,9 +44,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
+    const cleanUser = sanitizeUsername(username);
     if (trimmed.length < 2) {
       soundEngine.playError();
       setErrorMsg('Nama minimal 2 huruf ya!');
@@ -53,9 +58,27 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
       setErrorMsg('Nama Faiz khusus Owner yang terverifikasi!');
       return;
     }
+    if (cleanUser.length < 3) {
+      soundEngine.playError();
+      setErrorMsg('Username minimal 3 karakter (huruf kecil, angka, atau _).');
+      return;
+    }
+
+    if (cleanUser !== (profile.username ?? '')) {
+      setSaving(true);
+      const taken = await isUsernameTaken(cleanUser, profile.id);
+      setSaving(false);
+      if (taken) {
+        soundEngine.playError();
+        setErrorMsg(`Username @${cleanUser} sudah dipakai pemain lain!`);
+        return;
+      }
+    }
+
     soundEngine.playClick();
     onSave({
       name: profile.isOwner ? profile.name : trimmed,
+      username: cleanUser,
       gender,
       avatarId,
       avatarColor,
@@ -112,6 +135,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             )}
           </label>
 
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-purple-200">
+              Username (untuk Transfer Coin)
+            </span>
+            <div className="relative">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-display text-sm font-bold text-cyan-300">
+                @
+              </span>
+              <input
+                type="text"
+                value={username}
+                maxLength={16}
+                onChange={(e) => {
+                  setUsername(sanitizeUsername(e.target.value));
+                  setErrorMsg(null);
+                }}
+                placeholder="nama_unik"
+                className="w-full rounded-2xl border border-purple-400/35 bg-[#0e0624]/85 py-3 pl-8 pr-4 text-sm font-semibold text-white placeholder-purple-300/40 outline-none focus:border-cyan-400"
+              />
+            </div>
+            <span className="mt-1 block text-[11px] font-medium text-purple-300/70">
+              Huruf kecil, angka, atau garis bawah (_), 3–16 karakter.
+            </span>
+          </label>
+
           <div className="grid grid-cols-2 gap-2.5">
             {(['male', 'female'] as const).map((g) => (
               <button
@@ -145,10 +193,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
           <button
             type="submit"
-            className="btn-3d btn-3d-green flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl py-3 font-display text-sm font-bold text-white"
+            disabled={saving}
+            className="btn-3d btn-3d-green flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl py-3 font-display text-sm font-bold text-white disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
-            Simpan Perubahan
+            {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
           </button>
         </form>
       </div>

@@ -6,6 +6,7 @@ export type RoomStatus = 'waiting' | 'playing' | 'finished';
 export interface PlayerProfile {
   id: string;
   name: string;
+  username?: string;
   gender: Gender;
   avatarId?: string;
   avatarColor: string;
@@ -21,6 +22,7 @@ export interface PlayerProfile {
 export interface PlayerDoc {
   id: string;
   name: string;
+  username?: string;
   gender: Gender;
   avatarId: string;
   avatarColor: string;
@@ -305,18 +307,6 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     stageLabel: 'Siap Main',
   },
   {
-    id: 'ular_tangga',
-    name: 'Ular Tangga',
-    subtitle: '2–4 Pemain · Papan 1–100',
-    minPlayers: 2,
-    maxPlayers: 4,
-    image: '/src/assets/images/card_ular_tangga_1798064241256.jpg',
-    accentFrom: '#10b981',
-    accentTo: '#06b6d4',
-    available: true,
-    stageLabel: 'Siap Main',
-  },
-  {
     id: 'uno',
     name: 'UNO',
     subtitle: '2–4 Pemain · Kartu 3D',
@@ -325,6 +315,18 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     image: '/src/assets/images/card_uno_1798064240067.jpg',
     accentFrom: '#f43f5e',
     accentTo: '#f59e0b',
+    available: true,
+    stageLabel: 'Siap Main',
+  },
+  {
+    id: 'ular_tangga',
+    name: 'Ular Tangga',
+    subtitle: '2–4 Pemain · Papan 1–100',
+    minPlayers: 2,
+    maxPlayers: 4,
+    image: '/src/assets/images/card_ular_tangga_1798064241256.jpg',
+    accentFrom: '#10b981',
+    accentTo: '#06b6d4',
     available: true,
     stageLabel: 'Siap Main',
   },

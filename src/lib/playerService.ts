@@ -37,16 +37,55 @@ export function isOwnerAccount(p: { isOwner?: boolean; name?: string }): boolean
   return Boolean(p.isOwner) || (p.name?.trim().toLowerCase() === 'faiz');
 }
 
+export function sanitizeUsername(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/[^a-z0-9_]/g, '')
+    .slice(0, 16);
+}
+
+export function generateDefaultUsername(name: string, playerId: string): string {
+  const base = sanitizeUsername(name).slice(0, 11) || 'player';
+  const suffix = playerId.replace(/[^a-z0-9]/gi, '').slice(-4).toLowerCase() || '01';
+  const candidate = `${base}_${suffix}`;
+  return candidate.length >= 3 ? candidate.slice(0, 16) : `mv_${suffix}`;
+}
+
+export async function isUsernameTaken(
+  username: string,
+  excludePlayerId?: string
+): Promise<boolean> {
+  const clean = sanitizeUsername(username);
+  if (clean.length < 3) return true;
+  try {
+    const q = query(collection(db, 'players'), where('username', '==', clean), limit(3));
+    const snap = await getDocs(q);
+    return snap.docs.some((d) => d.id !== excludePlayerId);
+  } catch {
+    return false;
+  }
+}
+
 export async function upsertPlayerOnLogin(profile: PlayerProfile): Promise<PlayerDoc | null> {
   const playerRef = doc(db, 'players', profile.id);
   const now = Date.now();
   const safeAvatarId = profile.avatarId || getDefaultAvatarId(profile.gender);
+  const preferredUsername =
+    profile.username && sanitizeUsername(profile.username).length >= 3
+      ? sanitizeUsername(profile.username)
+      : generateDefaultUsername(profile.name, profile.id);
+
   try {
     const snap = await getDoc(playerRef);
     if (!snap.exists()) {
+      const taken = await isUsernameTaken(preferredUsername, profile.id);
+      const finalUsername = taken ? generateDefaultUsername(profile.name, profile.id) : preferredUsername;
       const payload: PlayerDoc = {
         id: profile.id,
         name: profile.name.slice(0, 24),
+        username: finalUsername,
         gender: profile.gender,
         avatarId: safeAvatarId,
         avatarColor: profile.avatarColor,
@@ -69,9 +108,15 @@ export async function upsertPlayerOnLogin(profile: PlayerProfile): Promise<Playe
 
     const existing = snap.data() as PlayerDoc;
     const nextHighest = Math.max(existing.highestCoins ?? 0, existing.coins ?? 0);
+    const nextUsername =
+      existing.username && existing.username.length >= 3
+        ? existing.username
+        : preferredUsername;
+
     await updateDoc(playerRef, {
       online: true,
       lastActive: now,
+      username: nextUsername,
       avatarId: profile.avatarId ? profile.avatarId : existing.avatarId || safeAvatarId,
       avatarColor: profile.avatarColor || existing.avatarColor,
       highestCoins: nextHighest,
@@ -79,6 +124,7 @@ export async function upsertPlayerOnLogin(profile: PlayerProfile): Promise<Playe
     });
     return {
       ...existing,
+      username: nextUsername,
       online: true,
       lastActive: now,
       highestCoins: nextHighest,
@@ -111,15 +157,18 @@ export async function updatePlayerProfileInFirestore(
   playerId: string,
   updates: {
     name: string;
+    username?: string;
     gender: Gender;
     avatarId: string;
     avatarColor: string;
   }
 ): Promise<void> {
   const playerRef = doc(db, 'players', playerId);
+  const cleanUser = updates.username ? sanitizeUsername(updates.username) : '';
   try {
     await updateDoc(playerRef, {
       name: updates.name.trim().slice(0, 24),
+      ...(cleanUser.length >= 3 ? { username: cleanUser } : {}),
       gender: updates.gender,
       avatarId: updates.avatarId,
       avatarColor: updates.avatarColor,
@@ -211,7 +260,7 @@ export async function searchPlayersByName(
   term: string,
   excludePlayerId: string
 ): Promise<PlayerDoc[]> {
-  const clean = term.trim().toLowerCase();
+  const clean = term.trim().toLowerCase().replace(/^@+/, '');
   try {
     const q = query(collection(db, 'players'), limit(150));
     const snap = await getDocs(q);
@@ -220,20 +269,71 @@ export async function searchPlayersByName(
       .filter((p) => p.id !== excludePlayerId);
 
     const filtered = clean
-      ? list.filter((p) => p.name.toLowerCase().includes(clean))
+      ? list.filter(
+          (p) =>
+            p.name.toLowerCase().includes(clean) ||
+            (p.username ?? '').toLowerCase().includes(clean)
+        )
       : list;
 
     return filtered
       .sort((a, b) => {
-        const aExact = clean && a.name.toLowerCase().startsWith(clean) ? 0 : 1;
-        const bExact = clean && b.name.toLowerCase().startsWith(clean) ? 0 : 1;
+        const aExact =
+          clean &&
+          ((a.username ?? '').toLowerCase().startsWith(clean) ||
+            a.name.toLowerCase().startsWith(clean))
+            ? 0
+            : 1;
+        const bExact =
+          clean &&
+          ((b.username ?? '').toLowerCase().startsWith(clean) ||
+            b.name.toLowerCase().startsWith(clean))
+            ? 0
+            : 1;
         if (aExact !== bExact) return aExact - bExact;
         return (b.lastActive ?? 0) - (a.lastActive ?? 0);
       })
-      .slice(0, 20);
+      .slice(0, 30);
   } catch (error) {
     console.warn('Gagal mencari pemain:', error);
     return [];
+  }
+}
+
+export async function executeOwnerGiftToAll(params: {
+  fromProfile: PlayerProfile;
+  amount: number;
+}): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+  if (!params.fromProfile.isOwner) {
+    return { ok: false, error: 'Fitur kirim ke semua pemain khusus Owner.' };
+  }
+  const amount = Math.floor(params.amount);
+  if (!Number.isFinite(amount) || amount < MIN_TRANSFER_AMOUNT) {
+    return { ok: false, error: `Jumlah minimal transfer ${MIN_TRANSFER_AMOUNT} coin.` };
+  }
+  try {
+    const snap = await getDocs(query(collection(db, 'players'), limit(150)));
+    const targets = snap.docs
+      .map((d) => d.data() as PlayerDoc)
+      .filter((p) => p.id !== params.fromProfile.id && !isOwnerAccount(p));
+
+    if (targets.length === 0) {
+      return { ok: false, error: 'Belum ada pemain lain yang terdaftar.' };
+    }
+
+    let sentCount = 0;
+    for (const target of targets) {
+      const res = await executeCoinTransfer({
+        fromProfile: params.fromProfile,
+        toPlayerId: target.id,
+        amount,
+      });
+      if (res.ok) sentCount += 1;
+    }
+    return { ok: true, count: sentCount };
+  } catch (err) {
+    console.warn('Gagal kirim massal:', err);
+    return { ok: false, error: 'Gagal mengirim coin ke semua pemain.' };
   }
 }
 

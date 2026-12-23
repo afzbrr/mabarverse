@@ -7,6 +7,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20, "pattern": "^[a-z0-9_]+$" },
         "gender": { "type": "string", "enum": ["male", "female"] },
         "avatarId": { "type": "string", "minLength": 1, "maxLength": 24 },
         "avatarColor": { "type": "string", "minLength": 1, "maxLength": 32 },
@@ -52,6 +53,62 @@
         "toId", "toName", "toAvatarId", "toAvatarColor", "toGender",
         "amount", "createdAtMs", "createdAt"
       ]
+    },
+    "Pet": {
+      "title": "Pet",
+      "description": "Virtual cat pet synced in realtime for solo or 2-player co-parenting.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 15 },
+        "breed": { "type": "string", "enum": ["oren", "putih", "hitam", "abu", "belang", "coklat"] },
+        "careMode": { "type": "string", "enum": ["solo", "friend", "partner"] },
+        "parentIds": { "type": "array" },
+        "parents": { "type": "object" },
+        "hunger": { "type": "number" },
+        "happiness": { "type": "number" },
+        "cleanliness": { "type": "number" },
+        "energy": { "type": "number" },
+        "affection": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "isSleeping": { "type": "boolean" },
+        "lastBathAt": { "type": "number" },
+        "lastPetAt": { "type": "number" },
+        "lastAction": { "type": "object" },
+        "lastStatsAt": { "type": "number" },
+        "foodInventory": { "type": "object" },
+        "ownedAccessories": { "type": "array" },
+        "equippedAccessory": { "type": "string" },
+        "ownedDecor": { "type": "array" },
+        "activeDecor": { "type": "array" },
+        "releaseVotes": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "inviteCode", "name", "breed", "careMode", "parentIds", "parents",
+        "hunger", "happiness", "cleanliness", "energy", "affection", "xp", "level",
+        "isSleeping", "lastBathAt", "lastPetAt", "lastStatsAt",
+        "foodInventory", "ownedAccessories", "ownedDecor", "activeDecor",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PetLog": {
+      "title": "PetLog",
+      "description": "Shared care history entry showing which parent cared for the pet and when.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "actorName", "action", "message", "createdAtMs", "createdAt"]
     },
     "Room": {
       "title": "Room",
@@ -136,6 +193,14 @@
     "/transfers/{transferId}": {
       "schema": { "$ref": "#/entities/Transfer" },
       "description": "Immutable peer-to-peer coin transfer history."
+    },
+    "/pets/{petId}": {
+      "schema": { "$ref": "#/entities/Pet" },
+      "description": "Shared or solo virtual cat pet documents."
+    },
+    "/pets/{petId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/PetLog" },
+      "description": "Care history logs for a virtual pet."
     },
     "/rooms/{roomId}": {
       "schema": { "$ref": "#/entities/Room" },

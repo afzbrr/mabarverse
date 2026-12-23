@@ -36,6 +36,9 @@ import { SpaceBackdrop } from './components/SpaceBackdrop';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { LobbyScreen } from './components/LobbyScreen';
 import { ProfilePage } from './components/ProfilePage';
+import { PetSetupScreen } from './components/PetSetupScreen';
+import { PetListPage } from './components/PetListPage';
+import { PetPage } from './components/PetPage';
 import { ProfileModal } from './components/ProfileModal';
 import { TransferCoinModal } from './components/TransferCoinModal';
 import { OwnerPanelModal } from './components/OwnerPanelModal';
@@ -44,12 +47,22 @@ import { RoomSetupModal } from './components/RoomSetupModal';
 import { RoomView } from './components/RoomView';
 import { CoinBurstOverlay } from './components/CoinIcon';
 import { AppleEmoji } from './components/AppleEmoji';
+import { PetDoc } from './types/pet';
+import {
+  getPetUrgency,
+  subscribeToMyPets,
+} from './lib/petService';
 
 const HEARTBEAT_MS = 30_000;
 
 export default function App() {
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
-  const [activeTab, setActiveTab] = useState<'home' | 'profile'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'pet' | 'profile'>('home');
+  const [myPets, setMyPets] = useState<PetDoc[]>([]);
+  const [selectedPetId, setSelectedPetId] = useState<string | null>(null);
+  const [petViewMode, setPetViewMode] = useState<'list' | 'room' | 'setup'>('list');
+  const [petSetupInitialMode, setPetSetupInitialMode] = useState<'adopt' | 'join'>('adopt');
+  const [petTick, setPetTick] = useState(() => Date.now());
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [selectedGame, setSelectedGame] = useState<GameCatalogItem | null>(null);
 
@@ -88,6 +101,7 @@ export default function App() {
         if (!prev || prev.id !== playerId) return prev;
         const next: PlayerProfile = {
           ...prev,
+          username: synced.username || prev.username,
           coins: synced.coins,
           highestCoins: synced.highestCoins,
           gamesPlayed: synced.gamesPlayed,
@@ -106,6 +120,7 @@ export default function App() {
         const next: PlayerProfile = {
           ...prev,
           name: docData.name || prev.name,
+          username: docData.username || prev.username,
           gender: docData.gender || prev.gender,
           avatarId: prev.avatarId || docData.avatarId,
           avatarColor: docData.avatarColor || prev.avatarColor,
@@ -186,6 +201,34 @@ export default function App() {
     };
   }, [profile?.id]);
 
+  // Realtime subscribe to ALL of player's pets (solo & co-parented)
+  useEffect(() => {
+    if (!profile?.id) {
+      setMyPets([]);
+      return;
+    }
+    return subscribeToMyPets(profile.id, (pets) => {
+      setMyPets(pets);
+      setSelectedPetId((curr) => (curr && pets.some((p) => p.id === curr) ? curr : null));
+    });
+  }, [profile?.id]);
+
+  // Refresh attention badge count every 15s even while on Home / Profil
+  useEffect(() => {
+    const t = window.setInterval(() => setPetTick(Date.now()), 15_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const petAttentionCount = useMemo(
+    () => myPets.filter((p) => getPetUrgency(p, petTick).needsAttention).length,
+    [myPets, petTick]
+  );
+
+  const selectedPet = useMemo(
+    () => myPets.find((p) => p.id === selectedPetId) ?? null,
+    [myPets, selectedPetId]
+  );
+
   const combinedTransfers = useMemo(() => {
     const map = new Map<string, TransferDoc>();
     [...incomingTransfers, ...outgoingTransfers].forEach((tr) => map.set(tr.id, tr));
@@ -194,6 +237,7 @@ export default function App() {
 
   const handleWelcomeComplete = (params: {
     name: string;
+    username?: string;
     gender: Gender;
     avatarId: string;
     avatarColor: string;
@@ -203,7 +247,16 @@ export default function App() {
     setProfile(newProfile);
     setShowAvatarMigration(false);
     setActiveTab('home');
-    void upsertPlayerOnLogin(newProfile);
+    void upsertPlayerOnLogin(newProfile).then((synced) => {
+      if (synced?.username) {
+        setProfile((prev) => {
+          if (!prev || prev.id !== newProfile.id) return prev;
+          const updated: PlayerProfile = { ...prev, username: synced.username };
+          saveProfile(updated);
+          return updated;
+        });
+      }
+    });
     if (params.isOwner) {
       setCoinBurstLabel('OWNER AKTIF · ∞ Coin');
     } else {
@@ -237,6 +290,7 @@ export default function App() {
 
   const handleSaveProfile = (updates: {
     name: string;
+    username?: string;
     gender: Gender;
     avatarId: string;
     avatarColor: string;
@@ -246,6 +300,7 @@ export default function App() {
       const next: PlayerProfile = {
         ...prev,
         name: updates.name,
+        username: updates.username || prev.username,
         gender: updates.gender,
         avatarId: updates.avatarId,
         avatarColor: updates.avatarColor,
@@ -393,11 +448,61 @@ export default function App() {
           onMatchResult={handleMatchResult}
           onToggleMusic={handleToggleMusic}
         />
+      ) : activeTab === 'pet' ? (
+        petViewMode === 'setup' || (myPets.length === 0 && petViewMode !== 'room') ? (
+          <PetSetupScreen
+            profile={profile}
+            petAttentionCount={petAttentionCount}
+            initialMode={petSetupInitialMode}
+            onBackToList={myPets.length > 0 ? () => setPetViewMode('list') : undefined}
+            onPetReady={(id) => {
+              setSelectedPetId(id);
+              setPetViewMode('room');
+            }}
+            onGoHome={() => setActiveTab('home')}
+            onGoProfile={() => setActiveTab('profile')}
+          />
+        ) : petViewMode === 'room' && selectedPet ? (
+          <PetPage
+            pet={selectedPet}
+            profile={profile}
+            petAttentionCount={petAttentionCount}
+            onCoinDelta={handleCoinChange}
+            onBackToList={() => setPetViewMode('list')}
+            onGoHome={() => setActiveTab('home')}
+            onGoProfile={() => setActiveTab('profile')}
+          />
+        ) : (
+          <PetListPage
+            pets={myPets}
+            profile={profile}
+            attentionCount={petAttentionCount}
+            onSelectPet={(id) => {
+              setSelectedPetId(id);
+              setPetViewMode('room');
+            }}
+            onAddNewPet={() => {
+              setPetSetupInitialMode('adopt');
+              setPetViewMode('setup');
+            }}
+            onJoinCode={() => {
+              setPetSetupInitialMode('join');
+              setPetViewMode('setup');
+            }}
+            onGoHome={() => setActiveTab('home')}
+            onGoProfile={() => setActiveTab('profile')}
+          />
+        )
       ) : activeTab === 'profile' ? (
         <ProfilePage
           profile={profile}
           transfers={combinedTransfers}
+          petAttentionCount={petAttentionCount}
           onGoHome={() => setActiveTab('home')}
+          onGoPet={() => {
+            setPetViewMode('list');
+            setActiveTab('pet');
+          }}
           onEditProfile={() => setShowEditProfileModal(true)}
           onOpenTransfer={() => setShowTransferModal(true)}
           onOpenOwnerPanel={() => {
@@ -409,8 +514,14 @@ export default function App() {
       ) : (
         <LobbyScreen
           profile={profile}
+          petAttentionCount={petAttentionCount}
           onSelectGame={(game) => setSelectedGame(game)}
+          onOpenPet={() => {
+            setPetViewMode('list');
+            setActiveTab('pet');
+          }}
           onOpenProfile={() => setActiveTab('profile')}
+          onOpenTransfer={() => setShowTransferModal(true)}
           onClaimCoins={handleClaimCoins}
           onToggleMusic={handleToggleMusic}
         />

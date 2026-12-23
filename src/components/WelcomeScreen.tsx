@@ -3,6 +3,7 @@ import { Lock, ShieldCheck, X } from 'lucide-react';
 import { AVATAR_COLORS, Gender } from '../types/game';
 import { getDefaultAvatarId } from '../lib/avatarCatalog';
 import { isReservedOwnerName, verifyOwnerPassword } from '../lib/ownerAuth';
+import { isUsernameTaken, sanitizeUsername } from '../lib/playerService';
 import { soundEngine } from '../lib/sound';
 import { MabarLogo } from './MabarLogo';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -13,6 +14,7 @@ import { AppleEmoji } from './AppleEmoji';
 interface WelcomeScreenProps {
   onComplete: (params: {
     name: string;
+    username?: string;
     gender: Gender;
     avatarId: string;
     avatarColor: string;
@@ -22,10 +24,12 @@ interface WelcomeScreenProps {
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [gender, setGender] = useState<Gender | null>(null);
   const [avatarId, setAvatarId] = useState<string>('m1');
   const [avatarColor, setAvatarColor] = useState<string>(AVATAR_COLORS[0].hex);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
   const [showOwnerModal, setShowOwnerModal] = useState(false);
   const [ownerPassword, setOwnerPassword] = useState('');
@@ -40,10 +44,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
     setErrorMsg(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     soundEngine.unlock();
     const trimmed = name.trim();
+    const cleanUser = sanitizeUsername(username);
     if (trimmed.length < 2) {
       soundEngine.playError();
       setErrorMsg('Isi nama dulu minimal 2 huruf ya!');
@@ -53,6 +58,22 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
       soundEngine.playError();
       setErrorMsg('Pilih karakter laki-laki atau perempuan dulu!');
       return;
+    }
+    if (username.trim().length > 0 && cleanUser.length < 3) {
+      soundEngine.playError();
+      setErrorMsg('Username minimal 3 huruf/angka (a-z, 0-9, _).');
+      return;
+    }
+
+    if (cleanUser.length >= 3) {
+      setChecking(true);
+      const taken = await isUsernameTaken(cleanUser);
+      setChecking(false);
+      if (taken) {
+        soundEngine.playError();
+        setErrorMsg(`Username @${cleanUser} sudah dipakai, coba yang lain ya!`);
+        return;
+      }
     }
 
     if (isReservedOwnerName(trimmed)) {
@@ -66,6 +87,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
     soundEngine.playCoin();
     onComplete({
       name: trimmed,
+      username: cleanUser.length >= 3 ? cleanUser : undefined,
       gender,
       avatarId,
       avatarColor,
@@ -82,10 +104,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
     setVerifying(false);
 
     if (ok) {
+      const cleanUser = sanitizeUsername(username);
       soundEngine.playWin();
       setShowOwnerModal(false);
       onComplete({
         name: 'Faiz',
+        username: cleanUser.length >= 3 ? cleanUser : 'faiz',
         gender,
         avatarId,
         avatarColor,
@@ -141,6 +165,33 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
             placeholder="Contoh: Bima, Salsa, Raka..."
             className="w-full rounded-2xl border border-purple-400/35 bg-[#0e0624]/85 px-4 py-3.5 text-base font-semibold text-white placeholder-purple-300/45 shadow-inner outline-none transition focus:border-pink-400 focus:ring-2 focus:ring-pink-500/35"
           />
+        </label>
+
+        {/* Optional Username Input */}
+        <label className="mt-3.5 block">
+          <span className="mb-1.5 flex items-center justify-between text-xs font-bold text-purple-200">
+            <span>Username</span>
+            <span className="text-[10px] font-medium text-purple-300/70">opsional</span>
+          </span>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-display text-sm font-bold text-pink-300">
+              @
+            </span>
+            <input
+              type="text"
+              value={username}
+              maxLength={16}
+              onChange={(e) => {
+                setUsername(sanitizeUsername(e.target.value));
+                setErrorMsg(null);
+              }}
+              placeholder="bima_ganteng (kosong = otomatis)"
+              className="w-full rounded-2xl border border-purple-400/35 bg-[#0e0624]/85 py-3 pl-8 pr-4 text-sm font-semibold text-white placeholder-purple-300/40 shadow-inner outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30"
+            />
+          </div>
+          <span className="mt-1 block text-[11px] font-medium text-purple-300/70">
+            Dipakai buat cari &amp; transfer coin lebih gampang.
+          </span>
         </label>
 
         {/* Gender 2 Big 3D Selectable Cards */}
@@ -217,10 +268,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
 
         <button
           type="submit"
-          className="btn-3d btn-3d-primary mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-lg font-bold text-white"
+          disabled={checking}
+          className="btn-3d btn-3d-primary mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-lg font-bold text-white disabled:opacity-60"
         >
-          <span>Masuk</span>
-          <AppleEmoji emoji="🚀" size={20} />
+          <span>{checking ? 'Menyiapkan...' : 'Masuk'}</span>
+          {!checking && <AppleEmoji emoji="🚀" size={20} />}
         </button>
       </form>
 
