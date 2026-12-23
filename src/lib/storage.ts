@@ -57,12 +57,29 @@ export function loadProfile(): PlayerProfile | null {
     const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
     if (!parsed.id || !parsed.name || !parsed.gender) return null;
     const isOwner = Boolean(parsed.isOwner) && isOwnerLockedOnDevice();
+    const coins =
+      typeof parsed.coins === 'number' && Number.isFinite(parsed.coins)
+        ? Math.max(0, Math.floor(parsed.coins))
+        : WELCOME_BONUS;
     return {
       id: parsed.id,
       name: String(parsed.name).slice(0, 20),
       gender: parsed.gender === 'female' ? 'female' : 'male',
+      avatarId: typeof parsed.avatarId === 'string' && parsed.avatarId.trim() ? parsed.avatarId : undefined,
       avatarColor: typeof parsed.avatarColor === 'string' ? parsed.avatarColor : '#8b5cf6',
-      coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : WELCOME_BONUS,
+      coins,
+      highestCoins:
+        typeof parsed.highestCoins === 'number' && Number.isFinite(parsed.highestCoins)
+          ? Math.max(coins, Math.floor(parsed.highestCoins))
+          : coins,
+      gamesPlayed:
+        typeof parsed.gamesPlayed === 'number' && Number.isFinite(parsed.gamesPlayed)
+          ? Math.max(0, Math.floor(parsed.gamesPlayed))
+          : 0,
+      gamesWon:
+        typeof parsed.gamesWon === 'number' && Number.isFinite(parsed.gamesWon)
+          ? Math.max(0, Math.floor(parsed.gamesWon))
+          : 0,
       isOwner,
       lastClaimAt: typeof parsed.lastClaimAt === 'number' ? parsed.lastClaimAt : 0,
       musicEnabled: parsed.musicEnabled !== false,
@@ -70,6 +87,11 @@ export function loadProfile(): PlayerProfile | null {
   } catch {
     return null;
   }
+}
+
+export function needsAvatarMigration(profile: PlayerProfile | null): boolean {
+  if (!profile) return false;
+  return !profile.avatarId || profile.avatarId.trim().length === 0;
 }
 
 export function saveProfile(profile: PlayerProfile): void {
@@ -83,6 +105,7 @@ export function saveProfile(profile: PlayerProfile): void {
 export function createInitialProfile(params: {
   name: string;
   gender: Gender;
+  avatarId: string;
   avatarColor: string;
   isOwner: boolean;
 }): PlayerProfile {
@@ -93,8 +116,12 @@ export function createInitialProfile(params: {
     id: generatePlayerId(),
     name: params.name.trim().slice(0, 20),
     gender: params.gender,
+    avatarId: params.avatarId,
     avatarColor: params.avatarColor,
     coins: WELCOME_BONUS,
+    highestCoins: WELCOME_BONUS,
+    gamesPlayed: 0,
+    gamesWon: 0,
     isOwner: params.isOwner,
     lastClaimAt: 0,
     musicEnabled: true,

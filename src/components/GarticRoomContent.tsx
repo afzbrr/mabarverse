@@ -270,6 +270,7 @@ export const GarticRoomContent: React.FC<GarticRoomContentProps> = ({ room, prof
               >
                 <PlayerAvatar
                   gender={seat.gender}
+                  avatarId={seat.avatarId}
                   color={seat.avatarColor}
                   isOwner={seat.isOwner}
                   size={28}

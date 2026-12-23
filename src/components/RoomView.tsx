@@ -54,6 +54,7 @@ interface RoomViewProps {
   profile: PlayerProfile;
   onExit: () => void;
   onCoinChange: (delta: number, label?: string) => void;
+  onMatchResult?: (won: boolean, coinDelta: number, label?: string) => void;
   onToggleMusic: () => void;
 }
 
@@ -62,6 +63,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
   profile,
   onExit,
   onCoinChange,
+  onMatchResult,
   onToggleMusic,
 }) => {
   const [room, setRoom] = useState<RoomDoc | null>(null);
@@ -158,9 +160,19 @@ export const RoomView: React.FC<RoomViewProps> = ({
       if (awardedMatchRef.current !== winTag) {
         awardedMatchRef.current = winTag;
         soundEngine.playWin();
-        if (room.winnerId === profile.id && !profile.isOwner) {
+        if (room.winnerId === profile.id) {
           const payout = room.bet > 0 ? room.pot : FREE_WIN_BONUS;
-          onCoinChange(payout, `+${payout.toLocaleString('id-ID')} Coin`);
+          if (onMatchResult) {
+            onMatchResult(
+              true,
+              profile.isOwner ? 0 : payout,
+              profile.isOwner ? undefined : `+${payout.toLocaleString('id-ID')} Coin`
+            );
+          } else if (!profile.isOwner) {
+            onCoinChange(payout, `+${payout.toLocaleString('id-ID')} Coin`);
+          }
+        } else if (onMatchResult) {
+          onMatchResult(false, 0);
         }
         deductedMatchRef.current = null;
       }
@@ -176,7 +188,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
       const t = window.setTimeout(() => setRollingAnim(false), 680);
       return () => window.clearTimeout(t);
     }
-  }, [room, profile.id, profile.isOwner, onCoinChange]);
+  }, [room, profile.id, profile.isOwner, onCoinChange, onMatchResult]);
 
   useEffect(() => {
     const ludo = room?.ludo;
@@ -441,6 +453,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
                   <div className="flex items-center gap-3 min-w-0">
                     <PlayerAvatar
                       gender={seat.gender}
+                      avatarId={seat.avatarId}
                       color={seat.avatarColor}
                       isOwner={seat.isOwner}
                       size={42}
@@ -535,6 +548,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
                 >
                   <PlayerAvatar
                     gender={seat.gender}
+                    avatarId={seat.avatarId}
                     color={seat.avatarColor}
                     isOwner={seat.isOwner}
                     size={34}

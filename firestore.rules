@@ -27,6 +27,63 @@ service cloud.firestore {
     function isValidBet(bet) {
       return bet in [0, 100, 500, 1000];
     }
+
+    function isValidPlayer(data, playerId) {
+      return data.keys().hasAll([
+        'id', 'name', 'gender', 'avatarId', 'avatarColor', 'coins',
+        'highestCoins', 'gamesPlayed', 'gamesWon', 'isOwner', 'online',
+        'lastActive', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'gender', 'avatarId', 'avatarColor', 'coins',
+        'highestCoins', 'gamesPlayed', 'gamesWon', 'isOwner', 'online',
+        'lastActive', 'createdAt', 'updatedAt'
+      ])
+      && data.id == playerId
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 24
+      && data.gender in ['male', 'female']
+      && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 24
+      && data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 32
+      && data.coins is int && data.coins >= 0 && data.coins <= 1000000000
+      && data.highestCoins is int && data.highestCoins >= 0 && data.highestCoins <= 1000000000
+      && data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000
+      && data.gamesWon is int && data.gamesWon >= 0 && data.gamesWon <= 1000000
+      && data.isOwner is bool
+      && data.online is bool
+      && data.lastActive is int && data.lastActive >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTransfer(data, transferId) {
+      return data.keys().hasAll([
+        'id', 'fromId', 'fromName', 'fromAvatarId', 'fromAvatarColor', 'fromGender', 'fromIsOwner',
+        'toId', 'toName', 'toAvatarId', 'toAvatarColor', 'toGender',
+        'amount', 'createdAtMs', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'fromId', 'fromName', 'fromAvatarId', 'fromAvatarColor', 'fromGender', 'fromIsOwner',
+        'toId', 'toName', 'toAvatarId', 'toAvatarColor', 'toGender',
+        'amount', 'createdAtMs', 'createdAt'
+      ])
+      && data.id == transferId
+      && isValidId(data.fromId)
+      && isValidId(data.toId)
+      && data.fromId != data.toId
+      && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 24
+      && data.fromAvatarId is string && data.fromAvatarId.size() >= 1 && data.fromAvatarId.size() <= 24
+      && data.fromAvatarColor is string && data.fromAvatarColor.size() >= 1 && data.fromAvatarColor.size() <= 32
+      && data.fromGender in ['male', 'female']
+      && data.fromIsOwner is bool
+      && data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 24
+      && data.toAvatarId is string && data.toAvatarId.size() >= 1 && data.toAvatarId.size() <= 24
+      && data.toAvatarColor is string && data.toAvatarColor.size() >= 1 && data.toAvatarColor.size() <= 32
+      && data.toGender in ['male', 'female']
+      && data.amount is int && data.amount >= 10 && data.amount <= 1000000
+      && data.createdAtMs is int && data.createdAtMs >= 0
+      && data.createdAt is timestamp;
+    }
+
     function isValidRoom(data, roomId) {
       return data.keys().hasAll([
         'id', 'game', 'hostId', 'status', 'maxPlayers', 'bet', 'pot', 'playerIds', 'seats', 'createdAt', 'updatedAt'
@@ -56,16 +113,18 @@ service cloud.firestore {
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
+
     function isValidMessage(data, messageId) {
       return data.keys().hasAll([
         'id', 'senderId', 'senderName', 'senderAvatarColor', 'senderGender', 'senderIsOwner', 'text', 'isBigEmoji', 'reactions', 'createdAt'
       ])
       && data.keys().hasOnly([
-        'id', 'senderId', 'senderName', 'senderAvatarColor', 'senderGender', 'senderIsOwner', 'text', 'isBigEmoji', 'replyTo', 'reactions', 'createdAt'
+        'id', 'senderId', 'senderName', 'senderAvatarId', 'senderAvatarColor', 'senderGender', 'senderIsOwner', 'text', 'isBigEmoji', 'replyTo', 'reactions', 'createdAt'
       ])
       && data.id == messageId
       && isValidId(data.senderId)
       && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 24
+      && (!('senderAvatarId' in data) || data.senderAvatarId == null || (data.senderAvatarId is string && data.senderAvatarId.size() <= 24))
       && data.senderAvatarColor is string && data.senderAvatarColor.size() >= 1 && data.senderAvatarColor.size() <= 32
       && data.senderGender in ['male', 'female']
       && data.senderIsOwner is bool
@@ -75,6 +134,7 @@ service cloud.firestore {
       && data.reactions is map && data.reactions.size() <= 12
       && data.createdAt is timestamp;
     }
+
     function isValidUnoHand(data, playerId) {
       return data.keys().hasAll(['playerId', 'cards', 'updatedAt'])
         && data.keys().hasOnly(['playerId', 'cards', 'updatedAt'])
@@ -82,6 +142,7 @@ service cloud.firestore {
         && data.cards is list && data.cards.size() <= 120
         && data.updatedAt is timestamp;
     }
+
     function isValidGarticStroke(data, strokeId) {
       return data.keys().hasAll(['id', 'roundKey', 'groupId', 'color', 'size', 'eraser', 'points', 'seq', 'createdAt'])
         && data.keys().hasOnly(['id', 'roundKey', 'groupId', 'color', 'size', 'eraser', 'points', 'seq', 'createdAt'])
@@ -95,6 +156,7 @@ service cloud.firestore {
         && data.seq is int && data.seq >= 0
         && data.createdAt is timestamp;
     }
+
     function isValidGarticSecret(data) {
       return data.keys().hasAll(['word', 'roundKey', 'updatedAt'])
         && data.keys().hasOnly(['word', 'roundKey', 'updatedAt'])
@@ -106,6 +168,35 @@ service cloud.firestore {
     // Connection health probe used at boot
     match /test/connection {
       allow get: if true;
+    }
+
+    // Global player profiles, coin balances, stats, and online presence
+    match /players/{playerId} {
+      allow get, list: if true;
+      allow create: if isValidId(playerId)
+        && isValidPlayer(incoming(), playerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(playerId)
+        && isValidPlayer(incoming(), playerId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().isOwner == existing().isOwner
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'gender', 'avatarId', 'avatarColor', 'coins',
+          'highestCoins', 'gamesPlayed', 'gamesWon', 'online', 'lastActive', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Immutable coin transfer history (written inside Firestore transactions)
+    match /transfers/{transferId} {
+      allow get, list: if true;
+      allow create: if isValidId(transferId)
+        && isValidTransfer(incoming(), transferId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     match /rooms/{roomId} {

@@ -87,6 +87,7 @@ export const MonopolyRoomContent: React.FC<MonopolyRoomContentProps> = ({ room, 
             >
               <PlayerAvatar
                 gender={seat.gender}
+                avatarId={seat.avatarId}
                 color={seat.avatarColor}
                 isOwner={seat.isOwner}
                 size={32}

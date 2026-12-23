@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Lock, ShieldCheck, X } from 'lucide-react';
 import { AVATAR_COLORS, Gender } from '../types/game';
+import { getDefaultAvatarId } from '../lib/avatarCatalog';
 import { isReservedOwnerName, verifyOwnerPassword } from '../lib/ownerAuth';
 import { soundEngine } from '../lib/sound';
 import { MabarLogo } from './MabarLogo';
 import { PlayerAvatar } from './PlayerAvatar';
+import { AvatarPicker } from './AvatarPicker';
 import { SpinningCoin } from './CoinIcon';
 import { AppleEmoji } from './AppleEmoji';
 
@@ -12,6 +14,7 @@ interface WelcomeScreenProps {
   onComplete: (params: {
     name: string;
     gender: Gender;
+    avatarId: string;
     avatarColor: string;
     isOwner: boolean;
   }) => void;
@@ -20,6 +23,7 @@ interface WelcomeScreenProps {
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
   const [name, setName] = useState('');
   const [gender, setGender] = useState<Gender | null>(null);
+  const [avatarId, setAvatarId] = useState<string>('m1');
   const [avatarColor, setAvatarColor] = useState<string>(AVATAR_COLORS[0].hex);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -27,6 +31,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
   const [ownerPassword, setOwnerPassword] = useState('');
   const [ownerError, setOwnerError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+
+  const handleSelectGender = (g: Gender) => {
+    soundEngine.unlock();
+    soundEngine.playClick();
+    setGender(g);
+    setAvatarId(getDefaultAvatarId(g));
+    setErrorMsg(null);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +51,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
     }
     if (!gender) {
       soundEngine.playError();
-      setErrorMsg('Pilih karakter cowok atau cewek dulu!');
+      setErrorMsg('Pilih karakter laki-laki atau perempuan dulu!');
       return;
     }
 
@@ -55,6 +67,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
     onComplete({
       name: trimmed,
       gender,
+      avatarId,
       avatarColor,
       isOwner: false,
     });
@@ -74,6 +87,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
       onComplete({
         name: 'Faiz',
         gender,
+        avatarId,
         avatarColor,
         isOwner: true,
       });
@@ -92,7 +106,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
 
       <form
         onSubmit={handleSubmit}
-        className="glass-3d animate-pop-in w-full max-w-md rounded-3xl p-5 sm:p-7"
+        className="glass-3d animate-pop-in w-full max-w-md rounded-3xl p-5 sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -132,7 +146,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
         {/* Gender 2 Big 3D Selectable Cards */}
         <div className="mt-5">
           <span className="mb-2 block text-xs font-bold text-purple-200">
-            Pilih Karakter
+            Pilih Gender
           </span>
           <div className="grid grid-cols-2 gap-3">
             {(
@@ -140,12 +154,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
                 {
                   id: 'male' as const,
                   label: 'Laki-laki',
+                  defaultAv: 'm1',
                   accent: 'from-sky-400/25 to-indigo-600/35 border-sky-400/80',
                   emoji: '👦',
                 },
                 {
                   id: 'female' as const,
                   label: 'Perempuan',
+                  defaultAv: 'f1',
                   accent: 'from-pink-400/25 to-purple-600/35 border-pink-400/80',
                   emoji: '👧',
                 },
@@ -156,20 +172,20 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => {
-                    soundEngine.unlock();
-                    soundEngine.playClick();
-                    setGender(opt.id);
-                    setErrorMsg(null);
-                  }}
-                  className={`btn-3d flex flex-col items-center justify-center rounded-2xl border-2 px-3 py-4 transition-all ${
+                  onClick={() => handleSelectGender(opt.id)}
+                  className={`btn-3d flex flex-col items-center justify-center rounded-2xl border-2 px-3 py-3.5 transition-all ${
                     active
                       ? `bg-gradient-to-b ${opt.accent} shadow-[0_6px_0_#2e1065,0_0_24px_rgba(236,72,153,0.45)] -translate-y-0.5`
                       : 'border-purple-400/25 bg-[#12082c]/70 shadow-[0_5px_0_#0b041c] hover:border-purple-300/50'
                   }`}
                 >
-                  <PlayerAvatar gender={opt.id} color={avatarColor} size={58} />
-                  <span className="mt-2.5 inline-flex items-center gap-1.5 font-display text-sm font-bold text-white">
+                  <PlayerAvatar
+                    gender={opt.id}
+                    avatarId={active ? avatarId : opt.defaultAv}
+                    color={avatarColor}
+                    size={58}
+                  />
+                  <span className="mt-2 inline-flex items-center gap-1.5 font-display text-sm font-bold text-white">
                     <AppleEmoji emoji={opt.emoji} size={17} />
                     {opt.label}
                   </span>
@@ -179,36 +195,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
           </div>
         </div>
 
-        {/* Avatar Color Swatches */}
-        <div className="mt-5">
-          <span className="mb-2 block text-xs font-bold text-purple-200">
-            Warna Avatar
-          </span>
-          <div className="flex items-center justify-between gap-2">
-            {AVATAR_COLORS.map((c) => {
-              const selected = avatarColor === c.hex;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-label={`Warna ${c.label}`}
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setAvatarColor(c.hex);
-                  }}
-                  className={`h-10 w-10 rounded-full border-2 transition-transform ${
-                    selected
-                      ? 'scale-110 border-white shadow-[0_0_16px_rgba(255,255,255,0.65)]'
-                      : 'border-white/25 opacity-80 hover:opacity-100'
-                  }`}
-                  style={{
-                    background: `radial-gradient(circle at 30% 30%, ${c.light}, ${c.hex} 58%, ${c.dark})`,
-                  }}
-                />
-              );
-            })}
+        {/* Upgraded 3D Character Picker (shows 8 avatars matching selected gender) */}
+        {gender && (
+          <div className="animate-fade-in mt-5 rounded-2xl border border-purple-400/25 bg-black/20 p-3">
+            <AvatarPicker
+              gender={gender}
+              selectedAvatarId={avatarId}
+              selectedColor={avatarColor}
+              onSelectAvatar={setAvatarId}
+              onSelectColor={setAvatarColor}
+              compact
+            />
           </div>
-        </div>
+        )}
 
         {errorMsg && (
           <p className="mt-4 rounded-xl border border-rose-400/40 bg-rose-500/15 px-3 py-2 text-center text-xs font-semibold text-rose-200">

@@ -62,6 +62,7 @@ export async function createRoom(params: {
         id: profile.id,
         name: profile.name,
         gender: profile.gender,
+        avatarId: profile.avatarId ?? '',
         avatarColor: profile.avatarColor,
         isOwner: profile.isOwner,
         color,
@@ -143,6 +144,7 @@ export async function joinRoomByCode(params: {
         id: params.profile.id,
         name: params.profile.name,
         gender: params.profile.gender,
+        avatarId: params.profile.avatarId ?? '',
         avatarColor: params.profile.avatarColor,
         isOwner: params.profile.isOwner,
         color: assignedColor,
@@ -585,6 +587,7 @@ export async function sendChatMessage(params: {
     id,
     senderId: params.profile.id,
     senderName: params.profile.name,
+    ...(params.profile.avatarId ? { senderAvatarId: params.profile.avatarId } : {}),
     senderAvatarColor: params.profile.avatarColor,
     senderGender: params.profile.gender,
     senderIsOwner: params.profile.isOwner,
@@ -664,6 +667,7 @@ export async function updateRoomSeatProfile(
     if (!seat) return;
     await updateDoc(roomRef, {
       [`seats.${profile.id}.name`]: profile.name,
+      [`seats.${profile.id}.avatarId`]: profile.avatarId ?? '',
       [`seats.${profile.id}.avatarColor`]: profile.avatarColor,
       [`seats.${profile.id}.gender`]: profile.gender,
       updatedAt: serverTimestamp(),

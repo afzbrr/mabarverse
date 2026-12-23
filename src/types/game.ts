@@ -7,17 +7,57 @@ export interface PlayerProfile {
   id: string;
   name: string;
   gender: Gender;
+  avatarId?: string;
   avatarColor: string;
   coins: number;
+  highestCoins?: number;
+  gamesPlayed?: number;
+  gamesWon?: number;
   isOwner: boolean;
   lastClaimAt: number;
   musicEnabled: boolean;
+}
+
+export interface PlayerDoc {
+  id: string;
+  name: string;
+  gender: Gender;
+  avatarId: string;
+  avatarColor: string;
+  coins: number;
+  highestCoins: number;
+  gamesPlayed: number;
+  gamesWon: number;
+  isOwner: boolean;
+  online: boolean;
+  lastActive: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface TransferDoc {
+  id: string;
+  fromId: string;
+  fromName: string;
+  fromAvatarId: string;
+  fromAvatarColor: string;
+  fromGender: Gender;
+  fromIsOwner: boolean;
+  toId: string;
+  toName: string;
+  toAvatarId: string;
+  toAvatarColor: string;
+  toGender: Gender;
+  amount: number;
+  createdAtMs: number;
+  createdAt?: unknown;
 }
 
 export interface RoomSeat {
   id: string;
   name: string;
   gender: Gender;
+  avatarId?: string;
   avatarColor: string;
   isOwner: boolean;
   color: LudoColor;
@@ -216,6 +256,7 @@ export interface ChatMessageDoc {
   id: string;
   senderId: string;
   senderName: string;
+  senderAvatarId?: string;
   senderAvatarColor: string;
   senderGender: Gender;
   senderIsOwner: boolean;
@@ -244,8 +285,8 @@ export const AVATAR_COLORS = [
   { id: 'pink', label: 'Pink', hex: '#ec4899', light: '#f9a8d4', dark: '#831843' },
   { id: 'cyan', label: 'Biru', hex: '#0ea5e9', light: '#7dd3fc', dark: '#0c4a6e' },
   { id: 'emerald', label: 'Hijau', hex: '#10b981', light: '#6ee7b7', dark: '#064e3b' },
+  { id: 'orange', label: 'Oranye', hex: '#f97316', light: '#fdba74', dark: '#7c2d12' },
   { id: 'amber', label: 'Emas', hex: '#f59e0b', light: '#fde68a', dark: '#78350f' },
-  { id: 'rose', label: 'Merah', hex: '#f43f5e', light: '#fda4af', dark: '#881337' },
 ] as const;
 
 export const BET_OPTIONS = [0, 100, 500, 1000] as const;

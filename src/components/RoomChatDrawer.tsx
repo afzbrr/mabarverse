@@ -159,6 +159,7 @@ export const RoomChatDrawer: React.FC<RoomChatDrawerProps> = ({
                     {!isMe && (
                       <PlayerAvatar
                         gender={msg.senderGender}
+                        avatarId={msg.senderAvatarId}
                         color={msg.senderAvatarColor}
                         isOwner={msg.senderIsOwner}
                         size={28}

@@ -82,6 +82,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           {winnerSeat && (
             <PlayerAvatar
               gender={winnerSeat.gender}
+              avatarId={winnerSeat.avatarId}
               color={winnerSeat.avatarColor}
               isOwner={winnerSeat.isOwner}
               size={68}

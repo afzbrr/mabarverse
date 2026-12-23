@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Gift, Home, Music, VolumeX, Pencil, Gamepad2, User } from 'lucide-react';
+import { Gift, Music, VolumeX } from 'lucide-react';
 import { GAME_CATALOG, GameCatalogItem, PlayerProfile } from '../types/game';
 import { CLAIM_AMOUNT, formatRemainingTime, getClaimRemainingMs } from '../lib/storage';
 import { soundEngine } from '../lib/sound';
@@ -9,6 +9,7 @@ import { OwnerBadge } from './OwnerBadge';
 import { SpinningCoin } from './CoinIcon';
 import { GameCard3D } from './GameCard3D';
 import { AppleEmoji } from './AppleEmoji';
+import { BottomDock } from './BottomDock';
 
 interface LobbyScreenProps {
   profile: PlayerProfile;
@@ -38,7 +39,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const showClaimButton = !profile.isOwner && profile.coins < 100;
 
   return (
-    <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-3.5 pb-24 pt-2.5 sm:px-6 sm:pb-12 sm:pt-5">
+    <div className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-6xl flex-col px-3.5 pb-28 pt-2.5 sm:px-6 sm:pt-5">
       {/* Compact Glass Top Bar */}
       <header className="glass-3d sticky top-2 z-30 flex items-center justify-between gap-2 rounded-2xl px-2.5 py-2 sm:px-5 sm:py-2.5">
         <button
@@ -49,7 +50,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           className="min-w-0 shrink-0 focus-visible:outline-none"
-          aria-label="Kembali ke Home MABARVERSE"
+          aria-label="Home MABARVERSE"
         >
           <MabarLogo size="sm" />
         </button>
@@ -88,10 +89,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               soundEngine.playClick();
               onOpenProfile();
             }}
-            className="flex min-h-[40px] items-center gap-2 rounded-xl border border-purple-400/30 bg-white/5 pl-1 pr-2.5 py-0.5 transition hover:bg-white/10"
+            aria-label="Buka halaman Profil"
+            className="flex min-h-[40px] items-center gap-2 rounded-xl border border-purple-400/30 bg-white/5 pl-1 pr-1.5 py-0.5 transition hover:bg-white/10 sm:pr-2.5"
           >
             <PlayerAvatar
               gender={profile.gender}
+              avatarId={profile.avatarId}
               color={profile.avatarColor}
               isOwner={profile.isOwner}
               size={32}
@@ -104,7 +107,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 {profile.isOwner && <OwnerBadge compact />}
               </div>
             </div>
-            <Pencil className="h-3.5 w-3.5 text-purple-200/80 sm:hidden" />
           </button>
         </div>
       </header>
@@ -112,12 +114,24 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {/* Mobile Profile Identity Strip */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-3">
-          <PlayerAvatar
-            gender={profile.gender}
-            color={profile.avatarColor}
-            isOwner={profile.isOwner}
-            size={48}
-          />
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.unlock();
+              soundEngine.playClick();
+              onOpenProfile();
+            }}
+            className="rounded-full transition-transform hover:scale-105"
+            aria-label="Lihat profil"
+          >
+            <PlayerAvatar
+              gender={profile.gender}
+              avatarId={profile.avatarId}
+              color={profile.avatarColor}
+              isOwner={profile.isOwner}
+              size={52}
+            />
+          </button>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-display text-xl font-bold text-white sm:text-2xl">
@@ -157,22 +171,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
       {/* 3D Game Cards 2-Column Grid */}
       <section className="mt-5">
-        <div className="mb-3 flex items-center justify-between px-1">
+        <div className="mb-3 px-1">
           <h2 className="font-display text-sm font-bold text-purple-100 sm:text-base">
             Daftar Game
           </h2>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.unlock();
-              soundEngine.playClick();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="inline-flex items-center gap-1 rounded-xl border border-purple-400/30 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-purple-100 hover:bg-white/10"
-          >
-            <Home className="h-3.5 w-3.5 text-pink-300" />
-            Home
-          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-3">
@@ -186,51 +188,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         MABARVERSE · Satu Room, Semua Game
       </footer>
 
-      {/* Compact Mobile Bottom Dock */}
-      <nav
-        aria-label="Navigasi utama"
-        className="glass-3d fixed inset-x-3 bottom-2.5 z-30 mx-auto grid max-w-md grid-cols-3 items-center rounded-2xl px-2 py-1.5 sm:hidden"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.unlock();
-            soundEngine.playClick();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl bg-white/10 text-pink-300"
-        >
-          <Home className="h-4.5 w-4.5" />
-          <span className="font-display text-[10px] font-bold">Home</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.unlock();
-            soundEngine.playClick();
-            const ludo = GAME_CATALOG.find((g) => g.id === 'ludo');
-            if (ludo) onSelectGame(ludo);
-          }}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl text-purple-200 hover:bg-white/10 hover:text-white"
-        >
-          <Gamepad2 className="h-4.5 w-4.5" />
-          <span className="font-display text-[10px] font-bold">Main</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.unlock();
-            soundEngine.playClick();
-            onOpenProfile();
-          }}
-          className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl text-purple-200 hover:bg-white/10 hover:text-white"
-        >
-          <User className="h-4.5 w-4.5" />
-          <span className="font-display text-[10px] font-bold">Profil</span>
-        </button>
-      </nav>
+      <BottomDock
+        active="home"
+        onGoHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onGoProfile={onOpenProfile}
+      />
     </div>
   );
 };

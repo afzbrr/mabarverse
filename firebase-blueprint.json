@@ -1,5 +1,58 @@
 {
   "entities": {
+    "Player": {
+      "title": "Player",
+      "description": "Global MABARVERSE player profile synced in Firestore as the source of truth for coins, stats, avatar, and online presence.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "avatarId": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "avatarColor": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "coins": { "type": "number" },
+        "highestCoins": { "type": "number" },
+        "gamesPlayed": { "type": "number" },
+        "gamesWon": { "type": "number" },
+        "isOwner": { "type": "boolean" },
+        "online": { "type": "boolean" },
+        "lastActive": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "gender", "avatarId", "avatarColor", "coins",
+        "highestCoins", "gamesPlayed", "gamesWon", "isOwner", "online",
+        "lastActive", "createdAt", "updatedAt"
+      ]
+    },
+    "Transfer": {
+      "title": "Transfer",
+      "description": "Immutable coin transfer ledger record executed via Firestore transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 4, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "fromAvatarId": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "fromAvatarColor": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "fromGender": { "type": "string", "enum": ["male", "female"] },
+        "fromIsOwner": { "type": "boolean" },
+        "toId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "toAvatarId": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "toAvatarColor": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "toGender": { "type": "string", "enum": ["male", "female"] },
+        "amount": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "fromId", "fromName", "fromAvatarId", "fromAvatarColor", "fromGender", "fromIsOwner",
+        "toId", "toName", "toAvatarId", "toAvatarColor", "toGender",
+        "amount", "createdAtMs", "createdAt"
+      ]
+    },
     "Room": {
       "title": "Room",
       "description": "Multiplayer game room holding metadata, seated players, and live state for Ludo, Ular Tangga, UNO, Gartic, and Monopoli.",
@@ -34,6 +87,7 @@
         "id": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "senderId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "senderName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "senderAvatarId": { "type": "string", "maxLength": 24 },
         "senderAvatarColor": { "type": "string", "maxLength": 32 },
         "senderGender": { "type": "string", "enum": ["male", "female"] },
         "senderIsOwner": { "type": "boolean" },
@@ -75,6 +129,14 @@
     }
   },
   "firestore": {
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Global player profiles, coin balances, match statistics, and online presence."
+    },
+    "/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/Transfer" },
+      "description": "Immutable peer-to-peer coin transfer history."
+    },
     "/rooms/{roomId}": {
       "schema": { "$ref": "#/entities/Room" },
       "description": "Active multiplayer game rooms synchronized via onSnapshot."

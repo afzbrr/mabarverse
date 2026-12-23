@@ -127,6 +127,7 @@ export const UnoRoomContent: React.FC<UnoRoomContentProps> = ({ room, profile })
             >
               <PlayerAvatar
                 gender={seat.gender}
+                avatarId={seat.avatarId}
                 color={seat.avatarColor}
                 isOwner={seat.isOwner}
                 size={36}
