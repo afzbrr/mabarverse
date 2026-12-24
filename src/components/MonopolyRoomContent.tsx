@@ -20,6 +20,7 @@ import { LUDO_COLOR_META } from '../lib/ludo';
 import { soundEngine } from '../lib/sound';
 import { PlayerAvatar } from './PlayerAvatar';
 import { OwnerBadge } from './OwnerBadge';
+import { BotBadge } from './BotBadge';
 import { Dice3D } from './Dice3D';
 import { MonopolyBoard } from './MonopolyBoard';
 import { AppleEmoji } from './AppleEmoji';
@@ -98,6 +99,7 @@ export const MonopolyRoomContent: React.FC<MonopolyRoomContentProps> = ({ room, 
                     {seat.name}
                   </span>
                   {seat.isOwner && <OwnerBadge compact />}
+                  {seat.isBot && <BotBadge compact />}
                 </div>
                 <p className="text-[10px] font-bold text-yellow-200 tabular-nums">
                   {bankrupt ? 'BANGKRUT' : `${(m.cash[pid] ?? 0).toLocaleString('id-ID')}`}

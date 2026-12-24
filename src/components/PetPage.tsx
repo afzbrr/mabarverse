@@ -52,6 +52,7 @@ import { PetShopModal } from './PetShopModal';
 import { AppleEmoji } from './AppleEmoji';
 import { BottomDock } from './BottomDock';
 import { SpinningCoin } from './CoinIcon';
+import { PlayerAvatar } from './PlayerAvatar';
 
 interface PetPageProps {
   pet: PetDoc;
@@ -110,18 +111,36 @@ export const PetPage: React.FC<PetPageProps> = ({
     return subscribeToPetLogs(pet.id, setLogs);
   }, [pet.id]);
 
-  // Autonomous idle micro-animations (lick, yawn, roll) while awake
+  // Autonomous rich living poses (sit, stretch, roll, lick, scratch, yawn, stalk->pounce!) while awake
   useEffect(() => {
     if (pet.isSleeping || showBath || showPlay) return;
     const t = window.setInterval(() => {
       if (localAction !== 'idle') return;
-      const pool: PetActionKind[] = ['lick', 'yawn', 'roll'];
+      const pool: PetActionKind[] = ['sit', 'lick', 'yawn', 'roll', 'stretch', 'scratch', 'stalk'];
       const picked = pool[Math.floor(Math.random() * pool.length)];
       setLocalAction(picked);
-      window.setTimeout(() => setLocalAction('idle'), 2100);
-    }, 10000);
+      if (picked === 'stalk') {
+        window.setTimeout(() => {
+          setLocalAction('play');
+          catSoundEngine.playPounce();
+          window.setTimeout(() => setLocalAction('idle'), 780);
+        }, 1650);
+      } else {
+        if (Math.random() < 0.25) catSoundEngine.playAmbientMeow();
+        window.setTimeout(() => setLocalAction('idle'), 2600);
+      }
+    }, 8500);
     return () => window.clearInterval(t);
   }, [pet.isSleeping, localAction, showBath, showPlay]);
+
+  // Soft sleep breathing sound every ~5s when asleep
+  useEffect(() => {
+    if (!pet.isSleeping) return;
+    const t = window.setInterval(() => {
+      if (catSoundEngine.isEnabled()) catSoundEngine.playSleepBreath();
+    }, 5200);
+    return () => window.clearInterval(t);
+  }, [pet.isSleeping]);
 
   // Trigger live animation when co-parent performs an action
   useEffect(() => {
@@ -207,7 +226,7 @@ export const PetPage: React.FC<PetPageProps> = ({
     const next = !soundOn;
     setSoundOn(next);
     catSoundEngine.setEnabled(next);
-    if (next) catSoundEngine.playMeow();
+    if (next) catSoundEngine.playMeow('mew', true);
   };
 
   const handleFeed = async (foodId: PetFoodId) => {
@@ -326,6 +345,22 @@ export const PetPage: React.FC<PetPageProps> = ({
         toastText={toast}
         hearts={hearts}
         onTapCat={() => void handleElus()}
+        onStartledCat={() => {
+          soundEngine.unlock();
+          catSoundEngine.playStartled();
+          setLocalAction('startled');
+          window.setTimeout(() => setLocalAction('idle'), 950);
+        }}
+        onPetHoldStart={() => {
+          soundEngine.unlock();
+          catSoundEngine.startPurr();
+          spawnHearts();
+          setLocalAction(pet.isSleeping ? 'sleep' : 'pet');
+        }}
+        onPetHoldEnd={() => {
+          catSoundEngine.stopPurr();
+          if (!pet.isSleeping) setLocalAction('idle');
+        }}
       >
         {/* TOP OVERLAY ROW: Back "Petku" + Compact Pet Identity + Utility Icon Buttons */}
         <div className="flex flex-col gap-2">
@@ -358,9 +393,23 @@ export const PetPage: React.FC<PetPageProps> = ({
                     {pet.affection}
                   </span>
                 </div>
-                <p className="truncate text-[9px] font-medium text-purple-200/85">
-                  {formatParentsLabel(pet)}
-                </p>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <div className="flex -space-x-1">
+                    {Object.values(pet.parents ?? {}).map((par) => (
+                      <PlayerAvatar
+                        key={par.id}
+                        gender={par.gender}
+                        avatarId={par.id === profile.id ? profile.avatarId : par.avatarId}
+                        color={par.id === profile.id ? profile.avatarColor : par.avatarColor}
+                        isOwner={par.isOwner}
+                        size={16}
+                      />
+                    ))}
+                  </div>
+                  <p className="truncate text-[9px] font-medium text-purple-200/85">
+                    {formatParentsLabel(pet)}
+                  </p>
+                </div>
               </div>
             </div>
 

@@ -113,40 +113,55 @@ class MabarAudioEngine {
   }
 
   private musicMaster: GainNode | null = null;
-  private musicDelay: DelayNode | null = null;
+  private musicEcho: DelayNode | null = null;
   private musicNoiseBuf: AudioBuffer | null = null;
+  private nextNoteTime = 0;
+  private musicLoopCount = 0;
 
-  private ensureMusicBus(ctx: AudioContext): { master: GainNode; delay: DelayNode } {
+  private ensureMusicBus(ctx: AudioContext): { master: GainNode; echo: DelayNode } {
     if (!this.musicMaster) {
       const master = ctx.createGain();
-      master.gain.value = 0.72;
+      master.gain.value = 0.0001;
+
       const warmLP = ctx.createBiquadFilter();
       warmLP.type = 'lowpass';
-      warmLP.frequency.value = 3400;
+      warmLP.frequency.value = 4200;
+      warmLP.Q.value = 0.5;
+
       master.connect(warmLP);
       warmLP.connect(ctx.destination);
       this.musicMaster = master;
     }
-    if (!this.musicDelay) {
-      const delay = ctx.createDelay(1.0);
-      delay.delayTime.value = 0.34;
-      const fb = ctx.createGain();
-      fb.gain.value = 0.28;
+
+    if (!this.musicEcho) {
+      const delay = ctx.createDelay(0.6);
+      delay.delayTime.value = 0.288; // gentle 8th-note echo at 104 BPM
+
       const damp = ctx.createBiquadFilter();
       damp.type = 'lowpass';
-      damp.frequency.value = 1800;
+      damp.frequency.value = 1750;
+
+      const fb = ctx.createGain();
+      fb.gain.value = 0.18;
+
+      const wet = ctx.createGain();
+      wet.gain.value = 0.28;
+
       delay.connect(damp);
       damp.connect(fb);
       fb.connect(delay);
-      delay.connect(this.musicMaster);
-      this.musicDelay = delay;
+      damp.connect(wet);
+      wet.connect(this.musicMaster);
+
+      this.musicEcho = delay;
     }
-    return { master: this.musicMaster, delay: this.musicDelay };
+
+    return { master: this.musicMaster, echo: this.musicEcho };
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (!this.musicNoiseBuf) {
-      const len = Math.floor(ctx.sampleRate * 0.25);
+      const len = Math.floor(ctx.sampleRate * 0.12);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < len; i++) {
@@ -157,119 +172,144 @@ class MabarAudioEngine {
     return this.musicNoiseBuf;
   }
 
-  private playWarmEP(ctx: AudioContext, dest: AudioNode, freq: number, time: number, dur: number, vol: number): void {
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filt = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc2.type = 'triangle';
-    osc1.frequency.setValueAtTime(freq, time);
-    osc2.frequency.setValueAtTime(freq * 1.003, time); // subtle cozy chorus detune
-
-    filt.type = 'lowpass';
-    filt.frequency.setValueAtTime(1450, time);
-    filt.frequency.exponentialRampToValueAtTime(620, time + dur);
-
-    gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(vol, time + 0.045);
-    gain.gain.exponentialRampToValueAtTime(vol * 0.45, time + 0.35);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-
-    osc1.connect(filt);
-    osc2.connect(filt);
-    filt.connect(gain);
-    gain.connect(dest);
-
-    osc1.start(time);
-    osc2.start(time);
-    osc1.stop(time + dur + 0.04);
-    osc2.stop(time + dur + 0.04);
-  }
-
-  private playSoftBass(ctx: AudioContext, dest: AudioNode, freq: number, time: number, dur: number): void {
-    const osc = ctx.createOscillator();
-    const filt = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, time);
-    filt.type = 'lowpass';
-    filt.frequency.setValueAtTime(320, time);
-    gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(0.11, time + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
-    osc.connect(filt);
-    filt.connect(gain);
-    gain.connect(dest);
-    osc.start(time);
-    osc.stop(time + dur + 0.03);
-  }
-
-  private playKick(ctx: AudioContext, dest: AudioNode, time: number): void {
+  // Smooth pure-sine electric piano tone (lightweight, zero harshness, zero clicks)
+  private playKeyTone(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    time: number,
+    dur: number,
+    vol: number
+  ): void {
+    const start = Math.max(ctx.currentTime + 0.005, time);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(118, time);
-    osc.frequency.exponentialRampToValueAtTime(46, time + 0.14);
-    gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(0.13, time + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.19);
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.022);
+    gain.gain.exponentialRampToValueAtTime(vol * 0.45, start + Math.min(0.28, dur * 0.45));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     osc.connect(gain);
     gain.connect(dest);
-    osc.start(time);
-    osc.stop(time + 0.21);
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
   }
 
-  private playHat(ctx: AudioContext, dest: AudioNode, time: number, accent = false): void {
+  // Warm velvety bass (single pure sine)
+  private playSmoothBass(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    time: number,
+    dur: number,
+    vol = 0.16
+  ): void {
+    const start = Math.max(ctx.currentTime + 0.005, time);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
+  }
+
+  // Soft warm triangle melody lead with subtle damped echo
+  private playLeadNote(
+    ctx: AudioContext,
+    dest: AudioNode,
+    echo: AudioNode,
+    freq: number,
+    time: number,
+    dur: number,
+    vol = 0.075
+  ): void {
+    const start = Math.max(ctx.currentTime + 0.005, time);
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    const send = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, start);
+
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, start);
+    lp.frequency.exponentialRampToValueAtTime(1100, start + dur);
+
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.018);
+    gain.gain.exponentialRampToValueAtTime(vol * 0.5, start + Math.min(0.18, dur * 0.4));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    send.gain.value = 0.24;
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(dest);
+    gain.connect(send);
+    send.connect(echo);
+
+    osc.start(start);
+    osc.stop(start + dur + 0.03);
+  }
+
+  // Gentle soft kick
+  private playKick(ctx: AudioContext, dest: AudioNode, time: number, vol = 0.16): void {
+    const start = Math.max(ctx.currentTime + 0.005, time);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(116, start);
+    osc.frequency.exponentialRampToValueAtTime(46, start + 0.11);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(start);
+    osc.stop(start + 0.25);
+  }
+
+  // Soft brushed hi-hat / shaker
+  private playSoftHat(ctx: AudioContext, dest: AudioNode, time: number, vol = 0.016): void {
+    const start = Math.max(ctx.currentTime + 0.005, time);
     const src = ctx.createBufferSource();
     src.buffer = this.getNoiseBuffer(ctx);
     const hp = ctx.createBiquadFilter();
     hp.type = 'highpass';
-    hp.frequency.value = 6200;
+    hp.frequency.value = 6500;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(accent ? 0.026 : 0.015, time);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + (accent ? 0.065 : 0.04));
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.065);
     src.connect(hp);
     hp.connect(gain);
     gain.connect(dest);
-    src.start(time);
-    src.stop(time + 0.075);
+    src.start(start);
+    src.stop(start + 0.08);
   }
 
-  private playRim(ctx: AudioContext, dest: AudioNode, time: number): void {
-    const src = ctx.createBufferSource();
-    src.buffer = this.getNoiseBuffer(ctx);
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1850;
-    bp.Q.value = 2.4;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.032, time);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
-    src.connect(bp);
-    bp.connect(gain);
-    gain.connect(dest);
-    src.start(time);
-    src.stop(time + 0.06);
-  }
-
-  private playPluck(ctx: AudioContext, dest: AudioNode, delayBus: AudioNode, freq: number, time: number): void {
+  // Soft mellow rimshot on backbeat
+  private playSoftRim(ctx: AudioContext, dest: AudioNode, time: number, vol = 0.04): void {
+    const start = Math.max(ctx.currentTime + 0.005, time);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    const send = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, time);
-    gain.gain.setValueAtTime(0.0001, time);
-    gain.gain.linearRampToValueAtTime(0.048, time + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.48);
-    send.gain.value = 0.45;
+    osc.frequency.setValueAtTime(420, start);
+    osc.frequency.exponentialRampToValueAtTime(190, start + 0.045);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(vol, start + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.075);
     osc.connect(gain);
     gain.connect(dest);
-    gain.connect(send);
-    send.connect(delayBus);
-    osc.start(time);
-    osc.stop(time + 0.5);
+    osc.start(start);
+    osc.stop(start + 0.09);
   }
 
   startMusic(): void {
@@ -277,75 +317,129 @@ class MabarAudioEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
     this.isMusicPlaying = true;
-    const { master, delay } = this.ensureMusicBus(ctx);
+    const { master, echo } = this.ensureMusicBus(ctx);
 
-    // Cozy Neo-Soul / Lo-Fi Chill progression (88 BPM feel, 8th-note swing!)
-    // Fmaj7 -> Em7 -> Dm7 -> Cmaj9
-    const bars: Array<{ bass: number; chord: number[] }> = [
-      { bass: 87.31, chord: [220.0, 261.63, 329.63, 392.0] },   // Fmaj9
-      { bass: 82.41, chord: [196.0, 246.94, 293.66, 392.0] },  // Em7
-      { bass: 73.42, chord: [174.61, 220.0, 261.63, 329.63] }, // Dm9
-      { bass: 65.41, chord: [196.0, 246.94, 293.66, 329.63] }, // Cmaj9
+    // Smooth cozy fade-in with generous headroom so it never clips or crackles
+    const now = ctx.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+    master.gain.linearRampToValueAtTime(0.36, now + 0.55);
+
+    // Sunny 8-Bar City-Pop / Royal Road progression at 104 BPM (lightweight 8th-note grid)
+    // Fmaj7 -> G6 -> Em7 -> Am7 -> Dm7 -> G9 -> Cmaj7 -> C7
+    const bars: Array<{ bass: number; fifth: number; chord: number[] }> = [
+      { bass: 87.31, fifth: 130.81, chord: [261.63, 329.63, 392.0] },  // Fmaj7 (upper)
+      { bass: 98.0, fifth: 146.83, chord: [246.94, 293.66, 329.63] },  // G6
+      { bass: 82.41, fifth: 123.47, chord: [246.94, 293.66, 392.0] },  // Em7
+      { bass: 110.0, fifth: 164.81, chord: [261.63, 329.63, 392.0] },  // Am7
+      { bass: 73.42, fifth: 110.0, chord: [220.0, 261.63, 329.63] },   // Dm7
+      { bass: 98.0, fifth: 146.83, chord: [220.0, 246.94, 349.23] },   // G9
+      { bass: 65.41, fifth: 98.0, chord: [246.94, 293.66, 329.63] },   // Cmaj9
+      { bass: 65.41, fifth: 98.0, chord: [233.08, 293.66, 329.63] },   // C9 turnaround
     ];
 
-    // Playful pentatonic melody with lots of breathing room (0 = rest)
-    const melody: number[][] = [
-      [523.25, 0, 587.33, 659.25, 0, 523.25, 0, 440.0],
-      [493.88, 0, 0, 587.33, 523.25, 0, 392.0, 0],
-      [440.0, 0, 523.25, 0, 587.33, 659.25, 0, 523.25],
-      [659.25, 0, 587.33, 523.25, 0, 0, 392.0, 0],
+    const C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99, A5 = 880.0, B5 = 987.77, C6 = 1046.5;
+
+    // 8 steps per bar (8th notes) — catchy, relaxed, crystal clear
+    const melodyA: number[][] = [
+      [0, E5, G5, A5, G5, E5, C5, D5],
+      [0, D5, E5, F5, E5, D5, B5 * 0.5, 0],
+      [E5, 0, G5, B5, A5, G5, E5, D5],
+      [C5, D5, E5, G5, E5, 0, C5, D5],
+      [E5, F5, A5, G5, F5, E5, D5, 0],
+      [0, D5, F5, G5, A5, G5, F5, E5],
+      [G5, 0, E5, D5, C5, D5, E5, G5],
+      [A5, G5, E5, C5, 0, D5, E5, 0],
     ];
 
-    const stepMs = 315; // ~95 BPM chilled swing eighth-note pulse
+    const melodyB: number[][] = [
+      [G5, A5, C6, B5, A5, G5, E5, 0],
+      [0, F5, G5, A5, G5, F5, D5, E5],
+      [G5, 0, B5, A5, G5, E5, D5, E5],
+      [A5, G5, E5, C5, D5, E5, 0, 0],
+      [F5, A5, C6, A5, G5, F5, E5, D5],
+      [0, E5, G5, A5, B5, A5, G5, F5],
+      [E5, G5, C6, B5, G5, E5, D5, 0],
+      [C5, D5, E5, G5, A5, G5, E5, 0],
+    ];
 
-    const tick = () => {
-      if (!this.isMusicPlaying || this.musicMuted) return;
-      const barIdx = Math.floor(this.musicStep / 8) % bars.length;
-      const beat = this.musicStep % 8;
+    const eighthSec = 60 / 104 / 2; // ~0.2885s per 8th note (half the CPU of 16th)
+    const scheduleAhead = 0.35;
+
+    this.nextNoteTime = ctx.currentTime + 0.08;
+
+    const scheduleStep = (step: number, rawTime: number) => {
+      const barIdx = Math.floor(step / 8) % bars.length;
+      const s = step % 8;
       const bar = bars[barIdx];
-      // Human lo-fi swing offset on off-beat eighth notes
-      const swing = beat % 2 === 1 ? 0.042 : 0;
-      const t = ctx.currentTime + 0.02 + swing;
+      const swing = s % 2 === 1 ? 0.018 : 0;
+      const t = rawTime + swing;
+      const isB = this.musicLoopCount % 2 === 1;
 
-      // Soft Rhodes chord hit on beat 0 and subtle warm restrike on beat 4
-      if (beat === 0) {
+      // Soft warm electric piano chords on beat 1 & gentle offbeat comp on step 4
+      if (s === 0) {
         bar.chord.forEach((f, idx) => {
-          this.playWarmEP(ctx, master, f, t + idx * 0.022, 1.95, 0.027);
+          this.playKeyTone(ctx, master, f, t + idx * 0.018, eighthSec * 5.2, 0.042);
         });
-      } else if (beat === 5) {
-        bar.chord.slice(1).forEach((f, idx) => {
-          this.playWarmEP(ctx, master, f, t + idx * 0.018, 0.9, 0.016);
+      } else if (s === 4) {
+        bar.chord.forEach((f, idx) => {
+          this.playKeyTone(ctx, master, f, t + idx * 0.014, eighthSec * 2.8, 0.03);
         });
       }
 
-      // Groovy bassline
-      if (beat === 0) {
-        this.playSoftBass(ctx, master, bar.bass, t, 0.65);
-      } else if (beat === 3) {
-        this.playSoftBass(ctx, master, bar.bass * 1.5, t, 0.28);
-      } else if (beat === 6) {
-        this.playSoftBass(ctx, master, bar.bass * 1.0, t, 0.36);
+      // Smooth groovy bassline
+      if (s === 0) {
+        this.playSmoothBass(ctx, master, bar.bass, t, eighthSec * 2.6, 0.16);
+      } else if (s === 3) {
+        this.playSmoothBass(ctx, master, bar.fifth, t, eighthSec * 1.4, 0.12);
+      } else if (s === 5) {
+        this.playSmoothBass(ctx, master, bar.bass, t, eighthSec * 1.8, 0.13);
       }
 
-      // Muted cozy lo-fi drum groove
-      if (beat === 0 || beat === 4) {
-        this.playKick(ctx, master, t);
-      } else if (beat === 2 || beat === 6) {
-        this.playRim(ctx, master, t);
+      // Relaxed, crisp soft percussion
+      if (s === 0 || s === 4) {
+        this.playKick(ctx, master, t, s === 0 ? 0.17 : 0.13);
       }
-      this.playHat(ctx, master, t, beat % 2 === 0);
+      if (s === 2 || s === 6) {
+        this.playSoftRim(ctx, master, t, 0.042);
+      }
+      if (s % 2 === 1) {
+        this.playSoftHat(ctx, master, t, 0.016);
+      } else {
+        this.playSoftHat(ctx, master, t, 0.009);
+      }
 
-      // Airy kalimba melody note with stereo-feeling delay
-      const note = melody[barIdx][beat];
+      // Catchy warm lead melody
+      const mel = isB ? melodyB : melodyA;
+      const note = mel[barIdx][s];
       if (note > 0) {
-        this.playPluck(ctx, master, delay, note, t);
+        this.playLeadNote(ctx, master, echo, note, t, eighthSec * 1.9, 0.072);
       }
-
-      this.musicStep = (this.musicStep + 1) % 32;
     };
 
-    tick();
-    this.musicTimer = window.setInterval(tick, stepMs);
+    const scheduler = () => {
+      if (!this.isMusicPlaying || this.musicMuted) return;
+      if (ctx.state === 'suspended') return;
+
+      // Guard against tab-switch bursts so notes never pile up or crackle
+      if (ctx.currentTime - this.nextNoteTime > 0.5) {
+        this.nextNoteTime = ctx.currentTime + 0.08;
+      }
+
+      let count = 0;
+      while (this.nextNoteTime < ctx.currentTime + scheduleAhead && count < 4) {
+        scheduleStep(this.musicStep, this.nextNoteTime);
+        this.nextNoteTime += eighthSec;
+        this.musicStep = (this.musicStep + 1) % (bars.length * 8);
+        if (this.musicStep === 0) {
+          this.musicLoopCount += 1;
+        }
+        count += 1;
+      }
+    };
+
+    scheduler();
+    this.musicTimer = window.setInterval(scheduler, 100);
   }
 
   stopMusic(): void {
@@ -353,6 +447,12 @@ class MabarAudioEngine {
     if (this.musicTimer !== null) {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
+    }
+    if (this.musicMaster && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.musicMaster.gain.cancelScheduledValues(now);
+      this.musicMaster.gain.setValueAtTime(Math.max(0.0001, this.musicMaster.gain.value), now);
+      this.musicMaster.gain.linearRampToValueAtTime(0.0001, now + 0.22);
     }
   }
 }

@@ -194,6 +194,10 @@
       "schema": { "$ref": "#/entities/Transfer" },
       "description": "Immutable peer-to-peer coin transfer history."
     },
+    "/globalChat/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Realtime global chat messages visible to all MABARVERSE players."
+    },
     "/pets/{petId}": {
       "schema": { "$ref": "#/entities/Pet" },
       "description": "Shared or solo virtual cat pet documents."

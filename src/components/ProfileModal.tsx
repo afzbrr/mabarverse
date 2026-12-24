@@ -5,7 +5,6 @@ import { getDefaultAvatarId } from '../lib/avatarCatalog';
 import { isReservedOwnerName } from '../lib/ownerAuth';
 import { isUsernameTaken, sanitizeUsername } from '../lib/playerService';
 import { soundEngine } from '../lib/sound';
-import { PlayerAvatar } from './PlayerAvatar';
 import { OwnerBadge } from './OwnerBadge';
 import { AvatarPicker } from './AvatarPicker';
 
@@ -98,18 +97,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           <X className="h-4 w-4" />
         </button>
 
-        <div className="flex flex-col items-center">
-          <PlayerAvatar
-            gender={gender}
-            avatarId={avatarId}
-            color={avatarColor}
-            isOwner={profile.isOwner}
-            size={84}
-          />
-          <div className="mt-3 flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold text-white">Edit Profil</h2>
-            {profile.isOwner && <OwnerBadge compact />}
-          </div>
+        <div className="flex items-center justify-center gap-2 pr-6">
+          <h2 className="font-display text-lg font-bold text-white">Edit Profil</h2>
+          {profile.isOwner && <OwnerBadge compact />}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -122,6 +112,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               value={name}
               disabled={profile.isOwner}
               maxLength={20}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               onChange={(e) => {
                 setName(e.target.value);
                 setErrorMsg(null);

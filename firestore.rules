@@ -256,6 +256,22 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Global chat visible to all MABARVERSE players in realtime
+    match /globalChat/{messageId} {
+      allow get, list: if true;
+      allow create: if isValidId(messageId)
+        && isValidMessage(incoming(), messageId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(messageId)
+        && isValidMessage(incoming(), messageId)
+        && incoming().id == existing().id
+        && incoming().senderId == existing().senderId
+        && incoming().text == existing().text
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['reactions']);
+      allow delete: if false;
+    }
+
     // Virtual cat pets (solo or 2-parent shared care)
     match /pets/{petId} {
       allow get, list: if true;

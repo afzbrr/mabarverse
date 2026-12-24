@@ -2,7 +2,6 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { CatBreedId } from '../types/pet';
 import { catSoundEngine } from '../lib/catSound';
-import { soundEngine } from '../lib/sound';
 import { CatCharacter } from './CatCharacter';
 
 interface PetBathOverlayProps {
@@ -49,7 +48,7 @@ export const PetBathOverlay: React.FC<PetBathOverlayProps> = ({
 
   const popBubble = (e: React.PointerEvent, bubbleId: number) => {
     e.stopPropagation();
-    soundEngine.playClick();
+    catSoundEngine.playBubblePop();
     setBubbles((prev) =>
       prev.map((b) => (b.id === bubbleId ? { ...b, popping: true } : b))
     );

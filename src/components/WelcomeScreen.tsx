@@ -26,7 +26,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [gender, setGender] = useState<Gender | null>(null);
-  const [avatarId, setAvatarId] = useState<string>('m1');
+  const [avatarId, setAvatarId] = useState<string>('cm1');
   const [avatarColor, setAvatarColor] = useState<string>(AVATAR_COLORS[0].hex);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -158,11 +158,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
             type="text"
             value={name}
             maxLength={20}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(e) => {
               setName(e.target.value);
               setErrorMsg(null);
             }}
-            placeholder="Contoh: Bima, Salsa, Raka..."
+            placeholder="Contoh: Bima, salsa, Raka..."
             className="w-full rounded-2xl border border-purple-400/35 bg-[#0e0624]/85 px-4 py-3.5 text-base font-semibold text-white placeholder-purple-300/45 shadow-inner outline-none transition focus:border-pink-400 focus:ring-2 focus:ring-pink-500/35"
           />
         </label>
@@ -205,14 +208,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onComplete }) => {
                 {
                   id: 'male' as const,
                   label: 'Laki-laki',
-                  defaultAv: 'm1',
+                  defaultAv: 'cm1',
                   accent: 'from-sky-400/25 to-indigo-600/35 border-sky-400/80',
                   emoji: '👦',
                 },
                 {
                   id: 'female' as const,
                   label: 'Perempuan',
-                  defaultAv: 'f1',
+                  defaultAv: 'cf1',
                   accent: 'from-pink-400/25 to-purple-600/35 border-pink-400/80',
                   emoji: '👧',
                 },

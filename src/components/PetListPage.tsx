@@ -28,6 +28,7 @@ import {
 import { catSoundEngine } from '../lib/catSound';
 import { soundEngine } from '../lib/sound';
 import { CatCharacter } from './CatCharacter';
+import { PlayerAvatar } from './PlayerAvatar';
 import { AppleEmoji } from './AppleEmoji';
 import { BottomDock } from './BottomDock';
 
@@ -288,6 +289,7 @@ export const PetListPage: React.FC<PetListPageProps> = ({
                     action={pet.isSleeping ? 'sleep' : 'idle'}
                     mood={mood}
                     isDirty={stats.cleanliness < 35}
+                    tempoSeed={pet.id}
                     size={pet.isSleeping ? 116 : 112}
                   />
                 </div>
@@ -306,17 +308,35 @@ export const PetListPage: React.FC<PetListPageProps> = ({
                     </span>
                   </p>
 
-                  {/* Co-parent tag */}
-                  {coParent ? (
-                    <p className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[10px] font-bold text-cyan-200">
-                      <Users className="h-3 w-3 shrink-0" />
-                      <span className="truncate">Bareng {coParent}</span>
-                    </p>
-                  ) : pet.careMode !== 'solo' ? (
-                    <p className="mt-1 text-[10px] font-semibold text-cyan-300/80">
-                      Kode: {pet.inviteCode}
-                    </p>
-                  ) : null}
+                  {/* Parent avatars + co-parent tag */}
+                  <div className="mt-1 flex items-center justify-center gap-1">
+                    <div className="flex -space-x-1.5">
+                      {Object.values(pet.parents ?? {}).map((par) => (
+                        <PlayerAvatar
+                          key={par.id}
+                          gender={par.gender}
+                          avatarId={par.id === profile.id ? profile.avatarId : par.avatarId}
+                          color={par.id === profile.id ? profile.avatarColor : par.avatarColor}
+                          isOwner={par.isOwner}
+                          size={18}
+                        />
+                      ))}
+                    </div>
+                    {coParent ? (
+                      <p className="inline-flex max-w-[96px] items-center gap-0.5 truncate text-[10px] font-bold text-cyan-200">
+                        <Users className="h-2.5 w-2.5 shrink-0" />
+                        <span className="truncate">{coParent}</span>
+                      </p>
+                    ) : pet.careMode !== 'solo' ? (
+                      <p className="text-[10px] font-semibold text-cyan-300/80">
+                        {pet.inviteCode}
+                      </p>
+                    ) : (
+                      <span className="text-[10px] font-semibold text-purple-200/75">
+                        {profile.name}
+                      </span>
+                    )}
+                  </div>
 
                   {/* Pending release consent note */}
                   {hasPartnerVote && (

@@ -35,6 +35,9 @@ interface PetRoomSceneProps {
   toastText: string | null;
   hearts: Array<{ id: number; x: number; y?: number }>;
   onTapCat: () => void;
+  onStartledCat?: () => void;
+  onPetHoldStart?: () => void;
+  onPetHoldEnd?: () => void;
   children?: React.ReactNode;
 }
 
@@ -150,6 +153,9 @@ export const PetRoomScene: React.FC<PetRoomSceneProps> = ({
   toastText,
   hearts,
   onTapCat,
+  onStartledCat,
+  onPetHoldStart,
+  onPetHoldEnd,
   children,
 }) => {
   const uid = useId().replace(/:/g, '');
@@ -161,9 +167,12 @@ export const PetRoomScene: React.FC<PetRoomSceneProps> = ({
   const hourAngle = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
   const minAngle = now.getMinutes() * 6;
 
-  // Parallax drag offset (-1..1)
+  // Parallax + Look-at finger tracking (-1..1)
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [curiousTilt, setCuriousTilt] = useState(false);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const lastTapAtRef = useRef(0);
 
   // Autonomous roaming state
   const [spotId, setSpotId] = useState<string>('center_rug');
@@ -239,7 +248,10 @@ export const PetRoomScene: React.FC<PetRoomSceneProps> = ({
       if (displayAction === 'eat') return 'Nyam nyam! Enak banget!';
       if (displayAction === 'pet') return `Purrr~ ${pet.name} sayang!`;
       if (displayAction === 'bath') return 'Wangi & seger!';
-      if (displayAction === 'play') return 'Yeay! Kejar terus!';
+      if (displayAction === 'play' || displayAction === 'stalk') return 'Hup! Mau menerkam!';
+      if (displayAction === 'startled') return 'Mrrp! Kaget tau!';
+      if (displayAction === 'stretch') return 'Ngg... enak banget~';
+      if (displayAction === 'scratch') return 'Gatel dikit telinganya~';
       if (liveStats.hunger < 30) return `Laper nih... kasih ${pet.name} makan`;
       if (liveStats.cleanliness < 35) return `${pet.name} lengket, mandiin dong~`;
       if (liveStats.energy < 25) return 'Hoammm... ngantuk banget';
@@ -714,14 +726,52 @@ export const PetRoomScene: React.FC<PetRoomSceneProps> = ({
       >
         <button
           type="button"
-          onClick={onTapCat}
+          onClick={() => {
+            const nowMs = Date.now();
+            if (nowMs - lastTapAtRef.current < 320 && !pet.isSleeping) {
+              lastTapAtRef.current = 0;
+              onStartledCat?.();
+              return;
+            }
+            lastTapAtRef.current = nowMs;
+            onTapCat();
+          }}
+          onPointerDown={() => {
+            if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
+            holdTimerRef.current = window.setTimeout(() => {
+              setCuriousTilt(true);
+              onPetHoldStart?.();
+            }, 340);
+          }}
+          onPointerUp={() => {
+            if (holdTimerRef.current !== null) {
+              window.clearTimeout(holdTimerRef.current);
+              holdTimerRef.current = null;
+            }
+            if (curiousTilt) {
+              setCuriousTilt(false);
+              onPetHoldEnd?.();
+            }
+          }}
+          onPointerLeave={() => {
+            if (holdTimerRef.current !== null) {
+              window.clearTimeout(holdTimerRef.current);
+              holdTimerRef.current = null;
+            }
+            if (curiousTilt) {
+              setCuriousTilt(false);
+              onPetHoldEnd?.();
+            }
+          }}
           aria-label={`Elus ${pet.name}`}
-          className="absolute -translate-x-1/2 cursor-pointer transition-all ease-in-out focus-visible:outline-none"
+          className="absolute -translate-x-1/2 cursor-pointer transition-transform focus-visible:outline-none"
           style={{
             left: `${currentSpot.xPct}%`,
             bottom: `${currentSpot.bottomPct}%`,
             transform: `translateX(-50%) scale(${currentSpot.scale}) ${sleepSpinning ? 'rotate(360deg)' : ''}`,
-            transitionDuration: isWalking ? '1400ms' : '600ms',
+            transitionDuration: isWalking ? '1450ms' : '620ms',
+            transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            transitionProperty: 'left, bottom, transform',
           }}
         >
           {/* Rotating Cute Speech Bubble */}
@@ -738,6 +788,9 @@ export const PetRoomScene: React.FC<PetRoomSceneProps> = ({
             facing={facing}
             isWalking={isWalking}
             isDirty={isDirty}
+            lookTarget={parallax}
+            curiousTilt={curiousTilt}
+            tempoSeed={pet.id}
             size={182}
           />
         </button>

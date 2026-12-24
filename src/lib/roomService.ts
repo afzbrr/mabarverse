@@ -182,14 +182,20 @@ export async function leaveRoom(roomId: string, playerId: string): Promise<void>
       if (!data.playerIds.includes(playerId)) return;
 
       const nextPlayerIds = data.playerIds.filter((id) => id !== playerId);
-      if (nextPlayerIds.length === 0) {
+      const remainingHumans = nextPlayerIds.filter(
+        (id) => !data.seats[id]?.isBot && !id.startsWith('bot_')
+      );
+      if (remainingHumans.length === 0) {
         tx.delete(roomRef);
         return;
       }
 
       const nextSeats = { ...data.seats };
       delete nextSeats[playerId];
-      const nextHostId = data.hostId === playerId ? nextPlayerIds[0] : data.hostId;
+      const nextHostId =
+        data.hostId === playerId || data.seats[data.hostId]?.isBot || data.hostId.startsWith('bot_')
+          ? remainingHumans[0]
+          : data.hostId;
       const nextPot = data.status === 'waiting' ? Math.max(0, data.pot - data.bet) : data.pot;
 
       if (data.status === 'playing' && data.ludo) {

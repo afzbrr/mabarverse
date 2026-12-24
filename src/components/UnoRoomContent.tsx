@@ -13,6 +13,7 @@ import { canPlayUnoCard, UNO_COLOR_META, UNO_COLORS } from '../lib/uno';
 import { soundEngine } from '../lib/sound';
 import { PlayerAvatar } from './PlayerAvatar';
 import { OwnerBadge } from './OwnerBadge';
+import { BotBadge } from './BotBadge';
 import { UnoCard3D, UnoCardBack } from './UnoCard3D';
 import { AppleEmoji } from './AppleEmoji';
 
@@ -138,6 +139,7 @@ export const UnoRoomContent: React.FC<UnoRoomContentProps> = ({ room, profile })
                     {seat.name}
                   </span>
                   {seat.isOwner && <OwnerBadge compact />}
+                  {seat.isBot && <BotBadge compact />}
                 </div>
                 <span className="text-[10px] font-bold text-purple-200/85 tabular-nums">
                   {count} kartu {uno.unoCalled[pid] && count === 1 ? '· UNO!' : ''}

@@ -5,6 +5,7 @@ import { LUDO_COLOR_META } from '../lib/ludo';
 import { soundEngine } from '../lib/sound';
 import { PlayerAvatar } from './PlayerAvatar';
 import { OwnerBadge } from './OwnerBadge';
+import { BotBadge } from './BotBadge';
 import { Dice3D } from './Dice3D';
 import { SnakesBoard } from './SnakesBoard';
 import { AppleEmoji } from './AppleEmoji';
@@ -127,6 +128,7 @@ export const SnakesRoomContent: React.FC<SnakesRoomContentProps> = ({ room, prof
                     {seat.name}
                   </span>
                   {seat.isOwner && <OwnerBadge compact />}
+                  {seat.isBot && <BotBadge compact />}
                 </div>
                 <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-200 tabular-nums">
                   <span

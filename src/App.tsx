@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BotDifficulty,
+  ChatMessageDoc,
   GAME_CATALOG,
   GameCatalogItem,
   Gender,
@@ -31,6 +33,7 @@ import {
   joinRoomByCode,
   updateRoomSeatProfile,
 } from './lib/roomService';
+import { fillAndStartBotMatch } from './lib/botService';
 import { soundEngine } from './lib/sound';
 import { SpaceBackdrop } from './components/SpaceBackdrop';
 import { WelcomeScreen } from './components/WelcomeScreen';
@@ -45,6 +48,7 @@ import { OwnerPanelModal } from './components/OwnerPanelModal';
 import { AvatarMigrationModal } from './components/AvatarMigrationModal';
 import { RoomSetupModal } from './components/RoomSetupModal';
 import { RoomView } from './components/RoomView';
+import { GlobalChatDrawer } from './components/GlobalChatDrawer';
 import { CoinBurstOverlay } from './components/CoinIcon';
 import { AppleEmoji } from './components/AppleEmoji';
 import { PetDoc } from './types/pet';
@@ -52,6 +56,7 @@ import {
   getPetUrgency,
   subscribeToMyPets,
 } from './lib/petService';
+import { subscribeToGlobalChat } from './lib/globalChatService';
 
 const HEARTBEAT_MS = 30_000;
 
@@ -69,6 +74,9 @@ export default function App() {
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showOwnerPanel, setShowOwnerPanel] = useState(false);
+  const [showGlobalChat, setShowGlobalChat] = useState(false);
+  const [globalMessages, setGlobalMessages] = useState<ChatMessageDoc[]>([]);
+  const [globalUnread, setGlobalUnread] = useState(0);
   const [showAvatarMigration, setShowAvatarMigration] = useState(() =>
     needsAvatarMigration(loadProfile())
   );
@@ -83,6 +91,10 @@ export default function App() {
 
   const seenTransferIdsRef = useRef<Set<string>>(new Set());
   const initialIncomingLoadedRef = useRef(false);
+  const seenGlobalIdsRef = useRef<Set<string>>(new Set());
+  const initialGlobalLoadedRef = useRef(false);
+  const showGlobalChatRef = useRef(false);
+  showGlobalChatRef.current = showGlobalChat;
 
   // Sync music engine preference after first user interaction
   useEffect(() => {
@@ -201,6 +213,37 @@ export default function App() {
     };
   }, [profile?.id]);
 
+  // Realtime Global Chat listener (visible to all MABARVERSE players)
+  useEffect(() => {
+    if (!profile?.id) {
+      setGlobalMessages([]);
+      setGlobalUnread(0);
+      return;
+    }
+    const myId = profile.id;
+    initialGlobalLoadedRef.current = false;
+    seenGlobalIdsRef.current = new Set();
+
+    return subscribeToGlobalChat((list) => {
+      setGlobalMessages(list);
+      if (!initialGlobalLoadedRef.current) {
+        list.forEach((m) => seenGlobalIdsRef.current.add(m.id));
+        initialGlobalLoadedRef.current = true;
+        return;
+      }
+      let freshCount = 0;
+      list.forEach((m) => {
+        if (!seenGlobalIdsRef.current.has(m.id)) {
+          seenGlobalIdsRef.current.add(m.id);
+          if (m.senderId !== myId) freshCount += 1;
+        }
+      });
+      if (freshCount > 0 && !showGlobalChatRef.current) {
+        setGlobalUnread((c) => Math.min(99, c + freshCount));
+      }
+    });
+  }, [profile?.id]);
+
   // Realtime subscribe to ALL of player's pets (solo & co-parented)
   useEffect(() => {
     if (!profile?.id) {
@@ -307,6 +350,19 @@ export default function App() {
       };
       saveProfile(next);
       void updatePlayerProfileInFirestore(prev.id, updates);
+      if (activeRoomId) {
+        void updateRoomSeatProfile(activeRoomId, next);
+      }
+      return next;
+    });
+  };
+
+  const handleSaveBorder = (nextAvatarId: string) => {
+    setProfile((prev) => {
+      if (!prev) return prev;
+      const next: PlayerProfile = { ...prev, avatarId: nextAvatarId };
+      saveProfile(next);
+      void updatePlayerAvatarOnly(prev.id, nextAvatarId, prev.avatarColor);
       if (activeRoomId) {
         void updateRoomSeatProfile(activeRoomId, next);
       }
@@ -428,6 +484,23 @@ export default function App() {
     return null;
   };
 
+  const handlePlayWithBot = async (params: {
+    totalPlayers: number;
+    difficulty: BotDifficulty;
+  }): Promise<string | null> => {
+    if (!profile || !selectedGame) return 'Profil belum siap.';
+    const res = await fillAndStartBotMatch({
+      game: selectedGame.id,
+      totalPlayers: params.totalPlayers,
+      difficulty: params.difficulty,
+      profile,
+    });
+    if (!res.ok) return res.error;
+    setSelectedGame(null);
+    setActiveRoomId(res.roomCode);
+    return null;
+  };
+
   const handlePlayLudoInstead = () => {
     const ludo = GAME_CATALOG.find((g) => g.id === 'ludo');
     if (ludo) setSelectedGame(ludo);
@@ -504,6 +577,7 @@ export default function App() {
             setActiveTab('pet');
           }}
           onEditProfile={() => setShowEditProfileModal(true)}
+          onSaveBorder={handleSaveBorder}
           onOpenTransfer={() => setShowTransferModal(true)}
           onOpenOwnerPanel={() => {
             if (profile.isOwner) setShowOwnerPanel(true);
@@ -515,6 +589,7 @@ export default function App() {
         <LobbyScreen
           profile={profile}
           petAttentionCount={petAttentionCount}
+          globalChatUnread={globalUnread}
           onSelectGame={(game) => setSelectedGame(game)}
           onOpenPet={() => {
             setPetViewMode('list');
@@ -522,6 +597,10 @@ export default function App() {
           }}
           onOpenProfile={() => setActiveTab('profile')}
           onOpenTransfer={() => setShowTransferModal(true)}
+          onOpenGlobalChat={() => {
+            setShowGlobalChat(true);
+            setGlobalUnread(0);
+          }}
           onClaimCoins={handleClaimCoins}
           onToggleMusic={handleToggleMusic}
         />
@@ -534,6 +613,7 @@ export default function App() {
           onClose={() => setSelectedGame(null)}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
+          onPlayWithBot={handlePlayWithBot}
           onPlayLudoInstead={handlePlayLudoInstead}
         />
       )}
@@ -558,6 +638,15 @@ export default function App() {
 
       {profile && profile.isOwner && showOwnerPanel && (
         <OwnerPanelModal onClose={() => setShowOwnerPanel(false)} />
+      )}
+
+      {profile && (
+        <GlobalChatDrawer
+          profile={profile}
+          messages={globalMessages}
+          isOpen={showGlobalChat}
+          onClose={() => setShowGlobalChat(false)}
+        />
       )}
 
       {profile && showAvatarMigration && !activeRoomId && (

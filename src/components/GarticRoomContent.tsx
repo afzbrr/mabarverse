@@ -12,6 +12,7 @@ import {
 import { soundEngine } from '../lib/sound';
 import { PlayerAvatar } from './PlayerAvatar';
 import { OwnerBadge } from './OwnerBadge';
+import { BotBadge } from './BotBadge';
 import { GarticCanvas } from './GarticCanvas';
 import { AppleEmoji } from './AppleEmoji';
 
@@ -281,6 +282,7 @@ export const GarticRoomContent: React.FC<GarticRoomContentProps> = ({ room, prof
                       {idx + 1}. {seat.name}
                     </span>
                     {seat.isOwner && <OwnerBadge compact />}
+                    {seat.isBot && <BotBadge compact />}
                   </div>
                   <p className="text-[10px] font-bold text-cyan-200 tabular-nums">
                     {g.scores[pid] ?? 0} poin {drawingNow ? '· Gambar' : guessed ? '· Benar' : ''}

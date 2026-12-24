@@ -100,7 +100,7 @@ export const PetPlayModal: React.FC<PetPlayModalProps> = ({
   }, [mode]);
 
   const handleTapBall = () => {
-    catSoundEngine.playTrill();
+    catSoundEngine.playPounce();
     setCatJump(true);
     window.setTimeout(() => setCatJump(false), 380);
     setScore((s) => s + 1);
@@ -121,7 +121,7 @@ export const PetPlayModal: React.FC<PetPlayModalProps> = ({
     // Cat follows wand & jumps to catch when close!
     setCatX((prev) => prev + (nx - prev) * 0.25);
     if (ny > 36 && !catJump) {
-      catSoundEngine.playTrill();
+      catSoundEngine.playToyBell();
       setCatJump(true);
       setScore((s) => s + 1);
       window.setTimeout(() => setCatJump(false), 450);

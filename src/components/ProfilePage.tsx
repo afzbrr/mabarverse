@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Crown,
+  Frame,
   Gift,
   Pencil,
   Send,
@@ -24,6 +25,7 @@ import { OwnerBadge } from './OwnerBadge';
 import { SpinningCoin } from './CoinIcon';
 import { BottomDock } from './BottomDock';
 import { AppleEmoji } from './AppleEmoji';
+import { BorderPickerModal } from './BorderPickerModal';
 
 interface ProfilePageProps {
   profile: PlayerProfile;
@@ -32,6 +34,7 @@ interface ProfilePageProps {
   onGoHome: () => void;
   onGoPet: () => void;
   onEditProfile: () => void;
+  onSaveBorder: (nextAvatarId: string) => void;
   onOpenTransfer: () => void;
   onOpenOwnerPanel: () => void;
   onClaimCoins: () => void;
@@ -45,6 +48,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onGoHome,
   onGoPet,
   onEditProfile,
+  onSaveBorder,
   onOpenTransfer,
   onOpenOwnerPanel,
   onClaimCoins,
@@ -52,6 +56,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 }) => {
   const [remainingMs, setRemainingMs] = useState(() => getClaimRemainingMs(profile));
   const [copiedUser, setCopiedUser] = useState(false);
+  const [showBorderModal, setShowBorderModal] = useState(false);
 
   useEffect(() => {
     setRemainingMs(getClaimRemainingMs(profile));
@@ -114,25 +119,33 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           aria-hidden="true"
         />
 
-        {/* Large 3D Avatar with Glowing Ring */}
-        <div className="relative mx-auto inline-flex items-center justify-center">
-          <div
-            className={`rounded-full p-1.5 ${
+        {/* Large 3D Avatar with Handcrafted 3D Border + Labeled Bottom-Right "Border" Button */}
+        <div className="relative mx-auto mt-3 inline-flex items-center justify-center pb-3 pt-4">
+          <PlayerAvatar
+            gender={profile.gender}
+            avatarId={profile.avatarId}
+            color={profile.avatarColor}
+            isOwner={profile.isOwner}
+            size={118}
+            live
+          />
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.unlock();
+              soundEngine.playClick();
+              setShowBorderModal(true);
+            }}
+            aria-label="Buka pilihan border profil"
+            className={`btn-3d absolute -bottom-1 -right-12 z-40 inline-flex items-center gap-1.5 rounded-full border-2 border-[#12072b] px-3 py-1.5 font-display text-xs font-extrabold shadow-xl sm:-right-14 sm:px-3.5 ${
               profile.isOwner
-                ? 'bg-gradient-to-tr from-amber-500 via-yellow-200 to-amber-400 shadow-[0_0_38px_rgba(251,191,36,0.75)]'
-                : 'bg-gradient-to-tr from-fuchsia-500 via-cyan-300 to-purple-500 shadow-[0_0_34px_rgba(236,72,153,0.55)]'
+                ? 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-amber-950'
+                : 'bg-gradient-to-r from-sky-400 to-blue-600 text-white'
             }`}
           >
-            <div className="rounded-full bg-[#12072b] p-1">
-              <PlayerAvatar
-                gender={profile.gender}
-                avatarId={profile.avatarId}
-                color={profile.avatarColor}
-                isOwner={profile.isOwner}
-                size={112}
-              />
-            </div>
-          </div>
+            <Frame className="h-3.5 w-3.5" />
+            <span>Border</span>
+          </button>
         </div>
 
         {/* Name, Owner Badge, Username, Gender */}
@@ -358,6 +371,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         onGoPet={onGoPet}
         onGoProfile={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       />
+
+      {showBorderModal && (
+        <BorderPickerModal
+          profile={profile}
+          onClose={() => setShowBorderModal(false)}
+          onSaveBorder={(nextAvatarId) => onSaveBorder(nextAvatarId)}
+        />
+      )}
     </div>
   );
 };

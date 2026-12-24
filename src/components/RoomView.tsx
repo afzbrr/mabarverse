@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bot,
   Check,
   Copy,
   Crown,
@@ -26,6 +27,7 @@ import { getValidPawnIndices, LUDO_COLOR_META } from '../lib/ludo';
 import { soundEngine } from '../lib/sound';
 import { PlayerAvatar } from './PlayerAvatar';
 import { OwnerBadge } from './OwnerBadge';
+import { BotBadge } from './BotBadge';
 import { SpinningCoin } from './CoinIcon';
 import { Dice3D } from './Dice3D';
 import { LudoBoard } from './LudoBoard';
@@ -40,6 +42,16 @@ import { SnakesRoomContent } from './SnakesRoomContent';
 import { UnoRoomContent } from './UnoRoomContent';
 import { GarticRoomContent } from './GarticRoomContent';
 import { MonopolyRoomContent } from './MonopolyRoomContent';
+import {
+  addBotToRoom,
+  getRoomBotDifficulty,
+  isBotSeat,
+  runGarticBotStep,
+  runLudoBotTurn,
+  runMonopolyBotTurn,
+  runSnakesBotTurn,
+  runUnoBotTurn,
+} from '../lib/botService';
 
 const GAME_NAMES: Record<RoomDoc['game'], string> = {
   ludo: 'Ludo',
@@ -84,8 +96,10 @@ export const RoomView: React.FC<RoomViewProps> = ({
   const prevMsgCount = useRef<number>(0);
   const deductedMatchRef = useRef<string | null>(null);
   const awardedMatchRef = useRef<string | null>(null);
+  const botBusyRef = useRef<boolean>(false);
   const chatOpenRef = useRef(chatOpen);
   chatOpenRef.current = chatOpen;
+  const [addingBot, setAddingBot] = useState(false);
 
   // Live Firestore room subscription
   useEffect(() => {
@@ -216,6 +230,72 @@ export const RoomView: React.FC<RoomViewProps> = ({
     }
   }, [room?.ludo, room?.status, profile.id]);
 
+  // Host-authoritative automatic Bot AI runner across all 5 games
+  useEffect(() => {
+    if (!room || room.status !== 'playing' || room.hostId !== profile.id) return;
+    const hasBot = room.playerIds.some((pid) => isBotSeat(room.seats[pid], pid));
+    if (!hasBot) return;
+
+    const difficulty = getRoomBotDifficulty(room.id);
+
+    // Gartic needs periodic polling so bot guessers react as time progresses
+    if (room.game === 'gartic' && room.gartic) {
+      const tick = async () => {
+        if (botBusyRef.current) return;
+        botBusyRef.current = true;
+        try {
+          await runGarticBotStep(room, difficulty);
+        } catch (err) {
+          console.warn('Gartic bot step skipped:', err);
+        } finally {
+          botBusyRef.current = false;
+        }
+      };
+      const firstDelay = window.setTimeout(() => void tick(), 950);
+      const interval = window.setInterval(() => void tick(), 2200);
+      return () => {
+        window.clearTimeout(firstDelay);
+        window.clearInterval(interval);
+      };
+    }
+
+    let activeTurnPid: string | null = null;
+    let delayMs = difficulty === 'pro' ? 850 : difficulty === 'jago' ? 1050 : 1250;
+
+    if (room.game === 'ludo' && room.ludo) {
+      activeTurnPid = room.ludo.turnOrder[room.ludo.turnIndex] ?? null;
+      if (room.ludo.phase === 'move') delayMs = 780;
+    } else if (room.game === 'ular_tangga' && room.snakes) {
+      activeTurnPid = room.snakes.turnOrder[room.snakes.turnIndex] ?? null;
+      delayMs = 1150;
+    } else if (room.game === 'uno' && room.uno) {
+      activeTurnPid = room.uno.turnOrder[room.uno.turnIndex] ?? null;
+      delayMs = room.uno.drawnCard ? 850 : 1200;
+    } else if (room.game === 'monopoli' && room.monopoly) {
+      activeTurnPid = room.monopoly.turnOrder[room.monopoly.turnIndex] ?? null;
+      delayMs = room.monopoly.phase === 'card_reveal' ? 1500 : 1000;
+    }
+
+    if (!activeTurnPid || !isBotSeat(room.seats[activeTurnPid], activeTurnPid)) return;
+
+    const timer = window.setTimeout(async () => {
+      if (botBusyRef.current) return;
+      botBusyRef.current = true;
+      try {
+        if (room.game === 'ludo') await runLudoBotTurn(room, activeTurnPid!, difficulty);
+        else if (room.game === 'ular_tangga') await runSnakesBotTurn(room, activeTurnPid!);
+        else if (room.game === 'uno') await runUnoBotTurn(room, activeTurnPid!, difficulty);
+        else if (room.game === 'monopoli') await runMonopolyBotTurn(room, activeTurnPid!, difficulty);
+      } catch (err) {
+        console.warn('Bot move skipped:', err);
+      } finally {
+        botBusyRef.current = false;
+      }
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [room, profile.id]);
+
   const handleCopyCode = async () => {
     soundEngine.playClick();
     try {
@@ -259,6 +339,19 @@ export const RoomView: React.FC<RoomViewProps> = ({
     else if (room.game === 'gartic') res = await startGarticMatch(roomId, profile.id);
     else if (room.game === 'monopoli') res = await startMonopolyMatch(roomId, profile.id);
 
+    if (!res.ok && res.error) {
+      soundEngine.playError();
+      setStatusNote(res.error);
+      window.setTimeout(() => setStatusNote(null), 2600);
+    }
+  };
+
+  const handleAddBot = async () => {
+    if (!room || addingBot) return;
+    soundEngine.playClick();
+    setAddingBot(true);
+    const res = await addBotToRoom(roomId, profile.id);
+    setAddingBot(false);
     if (!res.ok && res.error) {
       soundEngine.playError();
       setStatusNote(res.error);
@@ -464,6 +557,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
                           {seat.name}
                         </span>
                         {seat.isOwner && <OwnerBadge compact />}
+                        {seat.isBot && <BotBadge compact />}
                         {isSeatHost && (
                           <Crown className="h-3.5 w-3.5 shrink-0 fill-yellow-300 text-yellow-300" />
                         )}
@@ -497,12 +591,25 @@ export const RoomView: React.FC<RoomViewProps> = ({
             {Array.from({ length: Math.max(0, room.maxPlayers - room.playerIds.length) }, (_, idx) => (
               <div
                 key={`empty-${idx}`}
-                className="flex items-center gap-3 rounded-2xl border border-dashed border-purple-400/25 px-3 py-3 text-xs font-medium text-purple-300/60"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-purple-400/25 px-3 py-2.5 text-xs font-medium text-purple-300/60"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-purple-300/40">
-                  ?
-                </span>
-                Menunggu teman masuk...
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/5 text-purple-300/40">
+                    ?
+                  </span>
+                  <span>Menunggu teman masuk...</span>
+                </div>
+                {isHost && idx === 0 && room.bet === 0 && (
+                  <button
+                    type="button"
+                    disabled={addingBot}
+                    onClick={() => void handleAddBot()}
+                    className="btn-3d btn-3d-cyan inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[11px] font-bold text-white disabled:opacity-60"
+                  >
+                    <Bot className="h-3.5 w-3.5" />
+                    <span>{addingBot ? '...' : '+ Bot'}</span>
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -559,6 +666,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
                         {seat.name}
                       </span>
                       {seat.isOwner && <OwnerBadge compact />}
+                      {seat.isBot && <BotBadge compact />}
                     </div>
                     <div className="flex items-center gap-1.5 text-[10px] font-bold text-purple-200/85 tabular-nums">
                       <span

@@ -55,6 +55,8 @@ export interface TransferDoc {
   createdAt?: unknown;
 }
 
+export type BotDifficulty = 'santai' | 'jago' | 'pro';
+
 export interface RoomSeat {
   id: string;
   name: string;
@@ -62,6 +64,7 @@ export interface RoomSeat {
   avatarId?: string;
   avatarColor: string;
   isOwner: boolean;
+  isBot?: boolean;
   color: LudoColor;
   joinedAt: number;
 }

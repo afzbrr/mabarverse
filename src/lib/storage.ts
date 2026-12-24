@@ -92,7 +92,9 @@ export function loadProfile(): PlayerProfile | null {
 
 export function needsAvatarMigration(profile: PlayerProfile | null): boolean {
   if (!profile) return false;
-  return !profile.avatarId || profile.avatarId.trim().length === 0;
+  const id = profile.avatarId?.trim() ?? '';
+  if (!id) return true;
+  return !(id.startsWith('c_') || id.startsWith('cm') || id.startsWith('cf'));
 }
 
 export function saveProfile(profile: PlayerProfile): void {

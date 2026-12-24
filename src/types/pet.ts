@@ -5,7 +5,21 @@ export type PetCareMode = 'solo' | 'friend' | 'partner';
 export type PetFoodId = 'ikan' | 'ayam' | 'susu' | 'snack';
 export type PetAccessoryId = 'kalung' | 'pita' | 'topi' | 'kacamata';
 export type PetDecorId = 'lampu' | 'tanaman' | 'garukan' | 'karpet';
-export type PetActionKind = 'idle' | 'eat' | 'bath' | 'play' | 'sleep' | 'pet' | 'lick' | 'yawn' | 'roll';
+export type PetActionKind =
+  | 'idle'
+  | 'eat'
+  | 'bath'
+  | 'play'
+  | 'sleep'
+  | 'pet'
+  | 'lick'
+  | 'yawn'
+  | 'roll'
+  | 'sit'
+  | 'stretch'
+  | 'scratch'
+  | 'startled'
+  | 'stalk';
 
 export interface PetParentInfo {
   id: string;

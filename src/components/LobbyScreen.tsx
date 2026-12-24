@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Gift, Music, Send, VolumeX } from 'lucide-react';
+import { Gift, Globe, Music, Send, VolumeX } from 'lucide-react';
 import { GAME_CATALOG, GameCatalogItem, PlayerProfile } from '../types/game';
 import { CLAIM_AMOUNT, formatRemainingTime, getClaimRemainingMs } from '../lib/storage';
 import { soundEngine } from '../lib/sound';
@@ -14,10 +14,12 @@ import { BottomDock } from './BottomDock';
 interface LobbyScreenProps {
   profile: PlayerProfile;
   petAttentionCount: number;
+  globalChatUnread?: number;
   onSelectGame: (game: GameCatalogItem) => void;
   onOpenPet: () => void;
   onOpenProfile: () => void;
   onOpenTransfer: () => void;
+  onOpenGlobalChat: () => void;
   onClaimCoins: () => void;
   onToggleMusic: () => void;
 }
@@ -25,10 +27,12 @@ interface LobbyScreenProps {
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   profile,
   petAttentionCount,
+  globalChatUnread = 0,
   onSelectGame,
   onOpenPet,
   onOpenProfile,
   onOpenTransfer,
+  onOpenGlobalChat,
   onClaimCoins,
   onToggleMusic,
 }) => {
@@ -162,7 +166,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </div>
         </div>
 
-        {/* Quick Actions: Transfer Coin for ALL players + Claim Coin when low */}
+        {/* Quick Actions: Transfer Coin + Chat Global + Claim Coin when low */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -175,6 +179,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           >
             <Send className="h-3.5 w-3.5" />
             Transfer Coin
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.unlock();
+              soundEngine.playClick();
+              onOpenGlobalChat();
+            }}
+            aria-label="Buka Chat Global"
+            className="btn-3d btn-3d-cyan relative flex min-h-[40px] items-center gap-1.5 rounded-2xl px-3.5 py-2 font-display text-xs font-bold text-white sm:text-sm"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            <span>Chat Global</span>
+            {globalChatUnread > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-[#12072b] bg-rose-500 px-1 font-display text-[10px] font-bold text-white shadow-md tabular-nums">
+                {globalChatUnread > 99 ? '99+' : globalChatUnread}
+              </span>
+            )}
           </button>
 
           {showClaimButton && (
